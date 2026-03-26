@@ -584,7 +584,7 @@ export default function SignatureFormPage() {
             {/* Header */}
             <div className="p-6 md:p-10 pb-0 md:pb-0">
               <div className="text-center mb-8">
-                <img src={logoImg} alt="Vayubooking" className="w-full max-w-xs mx-auto mb-5 object-contain" />
+                <img src={logoImg} alt="Vayubooking" className="w-full max-w-md mx-auto mb-5 object-contain" />
                 <h1 className="font-display text-xl md:text-2xl font-extrabold text-foreground underline underline-offset-4 uppercase tracking-wide">
                   Credit Card Authorization Form
                 </h1>
