@@ -24,6 +24,8 @@ const defaultImportantLinks = [
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Blogs", href: "/blogs" },
   { label: "Offers", href: "/offers" },
+  { label: "Customer Login", href: "/customer/login" },
+  { label: "Create Account", href: "/customer/signup" },
 ];
 
 type FooterLink = { label: string; href: string; target: string; icon?: ReturnType<typeof getIconForUrl> };
@@ -243,7 +245,7 @@ export default function Footer() {
       <div className="border-t border-white/10">
         <div className="container-site py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-white/45">
-            © {new Date().getFullYear()} Vayubooking Pvt. Ltd. All rights reserved.
+            {settings.footer_copyright || `© ${new Date().getFullYear()} Vayubooking Pvt. Ltd. All rights reserved.`}
           </p>
           <p className="text-xs text-white/45">
             Developed and Designed By{" "}

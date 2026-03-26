@@ -38,6 +38,21 @@ export function useEnquirySubmit() {
     try {
       const { error } = await supabase.from("enquiries").insert([data]);
       if (error) throw error;
+
+      // Send email notifications (fire-and-forget)
+      supabase.functions.invoke("send-lead-email", { body: data }).catch((err) => {
+        console.error("Failed to send lead email:", err);
+      });
+
+      // Send to external CRM (fire-and-forget)
+      fetch("https://crm.vayubooking.com/api/save_enquiries.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      })
+        .then((res) => console.log("CRM enquiry response:", res.status))
+        .catch((err) => console.error("CRM enquiry error:", err));
+
       toast({
         title: "Enquiry submitted successfully!",
         description: "Our team will contact you within 24 hours.",

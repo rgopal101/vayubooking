@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import Layout from "@/components/Layout";
 import FlightSearchForm from "@/components/FlightSearchForm";
 import HeroSlider from "@/components/HeroSlider";
@@ -31,10 +31,14 @@ import "swiper/css";
 // @ts-ignore
 import "swiper/css/pagination";
 import { useIsMobile } from "@/hooks/use-mobile";
-import baliImg from "@/assets/dest-bali.jpg";
-import dubaiImg from "@/assets/dest-dubai.jpg";
-import santoriniImg from "@/assets/dest-santorini.jpg";
-import maldivesImg from "@/assets/dest-maldives.jpg";
+
+// Lazy-load destination images (below fold)
+const destImages = {
+  bali: () => import("@/assets/dest-bali.jpg"),
+  dubai: () => import("@/assets/dest-dubai.jpg"),
+  santorini: () => import("@/assets/dest-santorini.jpg"),
+  maldives: () => import("@/assets/dest-maldives.jpg"),
+};
 
 const popularRoutes = [
   {
@@ -440,6 +444,59 @@ export default function Home() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* ═══════════════ WHY TRUST US ═══════════════ */}
+      <section className="section-pad bg-background">
+        <div className="container-site">
+          <div className="text-center mb-12">
+            <div className="badge-teal mx-auto mb-3 w-fit">
+              <Shield className="w-3.5 h-3.5" />
+              Why Trust Us
+            </div>
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-3">
+              Your Journey, Our Commitment
+            </h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              We're committed to making your travel experience seamless, secure, and affordable.
+            </p>
+          </div>
+
+          <Swiper
+            modules={[Pagination, Autoplay]}
+            pagination={{ clickable: true }}
+            autoplay={{ delay: 3000, disableOnInteraction: false }}
+            spaceBetween={12}
+            slidesPerView={1.3}
+            breakpoints={{
+              480: { slidesPerView: 2.2 },
+              768: { slidesPerView: 3.2 },
+              1024: { slidesPerView: 4.2 },
+              1280: { slidesPerView: 5 },
+            }}
+            className="pb-10"
+          >
+            {[
+              { icon: Award, title: "IATA Accredited Ticketing", desc: <>Book with confidence through our certified partner <span className="font-semibold text-cta">Sky Fly World</span>.</> },
+              { icon: Users, title: "Real Human Travel Experts", desc: "Get personalized assistance from experienced travel professionals." },
+              { icon: Shield, title: "Secure Payments", desc: "Your transactions are protected with industry-standard security." },
+              { icon: Headphones, title: "24/7 Support", desc: "We're available anytime to assist you with your travel needs." },
+              { icon: CreditCard, title: "Transparent Pricing", desc: "No hidden charges – what you see is what you pay." },
+              { icon: Globe, title: "Trusted Partner for USA–India", desc: "Reliable and affordable USA–India travel solutions." },
+              { icon: Sparkles, title: "Sky Fly World (Since 2022)", desc: <>Backed by <span className="font-semibold text-cta">Sky Fly World</span>, a trusted travel brand.</> },
+            ].map(({ icon: Icon, title, desc }) => (
+              <SwiperSlide key={title}>
+                <div className="bg-card rounded-xl p-4 border border-border card-lift text-center h-full">
+                  <div className="w-10 h-10 rounded-xl bg-brand-gradient flex items-center justify-center mx-auto mb-3">
+                    <Icon className="w-5 h-5 text-primary-foreground" />
+                  </div>
+                  <h3 className="font-display font-bold text-foreground text-sm mb-1.5 leading-tight">{title}</h3>
+                  <p className="text-muted-foreground text-xs leading-relaxed">{desc}</p>
+                </div>
+              </SwiperSlide>
+            ))}
+          </Swiper>
         </div>
       </section>
 

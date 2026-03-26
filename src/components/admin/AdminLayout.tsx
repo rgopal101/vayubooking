@@ -5,8 +5,11 @@ import { useRole } from "@/hooks/useRole";
 import {
   LayoutDashboard, FileText, PenLine, Menu as MenuIcon, Users,
   FileSignature, MessageSquare, Settings, LogOut, ChevronLeft, ChevronRight, PanelLeft,
-  ChevronDown, List, PlusCircle, Tag, Gift, MessageCircle, Shield
+  ChevronDown, List, PlusCircle, Tag, Gift, MessageCircle, Shield, UserCircle, Database, HardDrive
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import logoImg from "@/assets/logo.png";
 
 type MenuItem = {
@@ -62,7 +65,16 @@ const menuItems: MenuItem[] = [
   { label: "Permissions", icon: Shield, path: "/admin/permissions", permission: "permissions" },
   { label: "Leads", icon: MessageSquare, path: "/admin/leads", permission: "leads" },
   { label: "Signature Forms", icon: FileSignature, path: "/admin/signatures", permission: "signatures" },
+  { label: "Bookings", icon: List, path: "/admin/bookings", permission: "bookings" },
+  { label: "Referrals", icon: Gift, path: "/admin/referrals", permission: "referrals" },
+  { label: "Currency Rates", icon: Tag, path: "/admin/currency-rates", permission: "currency_rates" },
   { label: "Users", icon: Users, path: "/admin/users", permission: "users" },
+  {
+    label: "Manage Backup", icon: Database, path: "/admin/backup", permission: "backup",
+    children: [
+      { label: "Database Backup", icon: HardDrive, path: "/admin/backup", permission: "backup.database" },
+    ],
+  },
   { label: "Settings", icon: Settings, path: "/admin/settings", permission: "settings" },
 ];
 
@@ -219,12 +231,23 @@ export default function AdminLayout() {
               {menuItems.find(m => isActive(m.path) || (m.children?.some(c => isActive(c.path))))?.label ?? "Admin"}
             </h2>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground hidden sm:block">{user?.email}</span>
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">
-              {user?.email?.charAt(0).toUpperCase()}
-            </div>
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex items-center gap-3 outline-none cursor-pointer">
+              <span className="text-xs text-muted-foreground hidden sm:block">{user?.email}</span>
+              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">
+                {user?.email?.charAt(0).toUpperCase()}
+              </div>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onClick={() => navigate("/admin/my-profile")} className="cursor-pointer gap-2">
+                <UserCircle className="w-4 h-4" /> My Profile
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
+                <LogOut className="w-4 h-4" /> Logout
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </header>
 
         <main className="p-6">

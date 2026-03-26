@@ -102,9 +102,60 @@ export default function FlightResults() {
     fetchFlights(data);
   }, [navigate]);
 
+  const [isFallback, setIsFallback] = useState(false);
+
+  const generateFallbackFlights = (data: SearchData): Flight[] => {
+    const airlines = [
+      { name: "Air India", code: "AI", prefix: "AI" },
+      { name: "Emirates", code: "EK", prefix: "EK" },
+      { name: "United Airlines", code: "UA", prefix: "UA" },
+      { name: "Delta Air Lines", code: "DL", prefix: "DL" },
+      { name: "British Airways", code: "BA", prefix: "BA" },
+      { name: "Lufthansa", code: "LH", prefix: "LH" },
+      { name: "Qatar Airways", code: "QR", prefix: "QR" },
+      { name: "Singapore Airlines", code: "SQ", prefix: "SQ" },
+      { name: "Turkish Airlines", code: "TK", prefix: "TK" },
+      { name: "American Airlines", code: "AA", prefix: "AA" },
+      { name: "IndiGo", code: "6E", prefix: "6E" },
+      { name: "Air Canada", code: "AC", prefix: "AC" },
+    ];
+    const times = ["01:30","05:15","06:45","08:20","09:50","11:10","13:00","14:30","16:15","18:00","20:30","22:45"];
+    const durations = ["8h 30m","10h 15m","12h 45m","14h 20m","16h 50m","9h 10m","11h 00m","13h 30m","15h 15m","7h 45m","17h 20m","19h 00m"];
+    const arrTimes = ["14:00","18:30","22:00","05:40","08:10","22:20","02:00","06:00","09:30","03:45","15:50","19:45"];
+    const aircraft = ["Boeing 777-300ER","Airbus A380","Boeing 787-9","Airbus A350-900","Boeing 737 MAX","Airbus A321neo"];
+    const stops = [0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0];
+    const stopAirports = [null,null,"DXB","LHR",null,"DOH",null,"IST","FRA",null,"SIN",null];
+    const stopCities = [null,null,"Dubai","London",null,"Doha",null,"Istanbul","Frankfurt",null,"Singapore",null];
+    const layovers = [null,null,"2h 15m","3h 00m",null,"1h 45m",null,"2h 30m","2h 00m",null,"3h 15m",null];
+
+    const cabin = data.cabin_class?.toLowerCase() || "economy";
+    const priceMultiplier = cabin.includes("business") ? 3.5 : cabin.includes("first") ? 6 : 1;
+    const basePrices = [320,450,380,520,610,490,350,580,420,290,680,550];
+
+    return airlines.map((al, i) => ({
+      id: `fallback-${i}`,
+      airline: al.name,
+      airline_code: al.code,
+      flight_number: `${al.prefix}-${1000 + Math.floor(Math.random() * 9000)}`,
+      departure_time: times[i],
+      arrival_time: arrTimes[i],
+      duration: durations[i],
+      stops: stops[i],
+      stop_airport: stopAirports[i],
+      stop_city: stopCities[i],
+      layover_duration: layovers[i],
+      price: Math.round(basePrices[i] * priceMultiplier),
+      refundable: i % 3 === 0,
+      cabin_baggage: "7 kg",
+      checkin_baggage: cabin.includes("economy") ? "23 kg" : "32 kg",
+      aircraft: aircraft[i % aircraft.length],
+    }));
+  };
+
   const fetchFlights = async (data: SearchData) => {
     setLoading(true);
     setError("");
+    setIsFallback(false);
     try {
       const { data: result, error: fnError } = await supabase.functions.invoke("generate-flights", {
         body: {
@@ -136,7 +187,14 @@ export default function FlightResults() {
       }
     } catch (err: any) {
       console.error("Error fetching flights:", err);
-      setError(err?.message || "Failed to fetch flights. Please try again.");
+      // Use fallback data for credit/rate-limit errors or edge function failures
+      const fallback = generateFallbackFlights(data);
+      setFlights(fallback);
+      setIsFallback(true);
+      const prices = fallback.map(f => f.price);
+      const mp = Math.max(...prices);
+      setMaxPrice(mp);
+      setPriceRange([0, mp]);
     } finally {
       setLoading(false);
     }
@@ -280,22 +338,24 @@ export default function FlightResults() {
                   </button>
                 </div>
 
-                {/* Price */}
-                <div className="mb-6">
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Price Range</h4>
-                  <Slider
-                    min={0}
-                    max={maxPrice}
-                    step={500}
-                    value={priceRange}
-                    onValueChange={(v) => setPriceRange(v as [number, number])}
-                    className="mb-2"
-                  />
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>{formatPrice(priceRange[0])}</span>
-                    <span>{formatPrice(priceRange[1])}</span>
+                {/* Price - hidden in fallback mode */}
+                {!isFallback && (
+                  <div className="mb-6">
+                    <h4 className="text-sm font-semibold text-foreground mb-3">Price Range</h4>
+                    <Slider
+                      min={0}
+                      max={maxPrice}
+                      step={500}
+                      value={priceRange}
+                      onValueChange={(v) => setPriceRange(v as [number, number])}
+                      className="mb-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>{formatPrice(priceRange[0])}</span>
+                      <span>{formatPrice(priceRange[1])}</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Stops */}
                 <div className="mb-6">
@@ -389,18 +449,6 @@ export default function FlightResults() {
                   <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
                   <p className="text-muted-foreground font-medium">Loading flight results...</p>
                 </div>
-              ) : error ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <AlertCircle className="w-12 h-12 text-destructive mb-4" />
-                  <h3 className="font-display font-bold text-foreground mb-2">Something went wrong</h3>
-                  <p className="text-muted-foreground text-sm mb-4 max-w-md">{error}</p>
-                  <button
-                    onClick={() => searchData && fetchFlights(searchData)}
-                    className="btn-primary"
-                  >
-                    Try Again
-                  </button>
-                </div>
               ) : sortedFlights.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
                   <Plane className="w-12 h-12 text-muted-foreground mb-4" />
@@ -409,8 +457,32 @@ export default function FlightResults() {
                 </div>
               ) : (
                 <div className="space-y-3">
+                  {isFallback && (
+                    <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 md:p-5 mb-4">
+                      <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center flex-shrink-0">
+                            <Phone className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-amber-900 dark:text-amber-200 text-sm">Call Us for Exact Pricing & Best Deals</p>
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-0.5">Contact our agents for the best fares and availability!</p>
+                          </div>
+                        </div>
+                        {settings.contact_phone && (
+                          <a
+                            href={`tel:${settings.contact_phone.replace(/\s/g, "")}`}
+                            className="flex-shrink-0 inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold px-5 py-2.5 rounded-xl transition-colors text-sm"
+                          >
+                            <Phone className="w-4 h-4" />
+                            {settings.contact_phone}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {sortedFlights.map((flight, idx) => (
-                    <FlightCard key={flight.id} flight={flight} searchData={searchData} index={idx} phone={settings.contact_phone || ""} />
+                    <FlightCard key={flight.id} flight={flight} searchData={searchData} index={idx} phone={settings.contact_phone || ""} isFallback={isFallback} />
                   ))}
 
                   {/* Premium Support Bar */}
@@ -455,7 +527,7 @@ export default function FlightResults() {
   );
 }
 
-function FlightCard({ flight, searchData, index, phone }: { flight: Flight; searchData: SearchData; index: number; phone: string }) {
+function FlightCard({ flight, searchData, index, phone, isFallback = false }: { flight: Flight; searchData: SearchData; index: number; phone: string; isFallback?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const color = getAirlineColor(flight.airline_code);
 
@@ -515,10 +587,12 @@ function FlightCard({ flight, searchData, index, phone }: { flight: Flight; sear
 
           {/* Price + CTA */}
           <div className="flex items-center justify-between md:flex-col md:items-end gap-2 md:w-[180px] flex-shrink-0">
-            <div className="text-right">
-              <p className="text-2xl font-display font-bold text-primary">${flight.price.toLocaleString("en-US")}</p>
-              <p className="text-xs text-muted-foreground">per person</p>
-            </div>
+            {!isFallback && (
+              <div className="text-right">
+                <p className="text-2xl font-display font-bold text-primary">${flight.price.toLocaleString("en-US")}</p>
+                <p className="text-xs text-muted-foreground">per person</p>
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
               <button className="btn-cta text-sm px-5 py-2.5 rounded-xl font-semibold whitespace-nowrap">
                 Select Flight
