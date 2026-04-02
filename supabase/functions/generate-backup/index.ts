@@ -56,6 +56,7 @@ Deno.serve(async (req) => {
       "offers", "offer_categories", "testimonials", "enquiries",
       "menus", "menu_items", "site_settings", "role_permissions",
       "signature_forms", "signature_audit_logs", "profiles", "user_roles",
+      "airports", "bookings", "currency_rates", "referral_transactions", "referral_settings",
     ];
 
     const selectedTables = tables.length > 0 ? tables.filter((t: string) => allTables.includes(t)) : allTables;
@@ -68,15 +69,32 @@ Deno.serve(async (req) => {
     let content = "";
     const tableData: Record<string, any[]> = {};
 
-    // Fetch data from each table
+    // Fetch all data from each table (paginate to bypass 1000 row limit)
     for (const table of selectedTables) {
-      const { data, error } = await adminClient.from(table).select("*");
-      if (error) {
-        console.error(`Error fetching ${table}:`, error.message);
-        tableData[table] = [];
-      } else {
-        tableData[table] = data || [];
+      const allRows: any[] = [];
+      const PAGE_SIZE = 1000;
+      let offset = 0;
+      let hasMore = true;
+
+      while (hasMore) {
+        const { data, error } = await adminClient
+          .from(table)
+          .select("*")
+          .range(offset, offset + PAGE_SIZE - 1);
+
+        if (error) {
+          console.error(`Error fetching ${table}:`, error.message);
+          hasMore = false;
+        } else if (data && data.length > 0) {
+          allRows.push(...data);
+          offset += PAGE_SIZE;
+          if (data.length < PAGE_SIZE) hasMore = false;
+        } else {
+          hasMore = false;
+        }
       }
+
+      tableData[table] = allRows;
     }
 
     if (format === "json") {
