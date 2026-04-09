@@ -89,14 +89,23 @@ Return ONLY a valid JSON array (no markdown, no explanation). Each flight object
       const errorText = await aiResponse.text();
       console.error(`AI gateway error [${status}]:`, errorText);
 
-      if (status === 429 || status === 402) {
-        console.log(`AI returned ${status}, using fallback generation`);
-        return fallbackResponse(from_iata, to_iata, departure_date, cabin_class);
+      if (status === 429) {
+        return new Response(JSON.stringify({ error: "rate_limited", message: "Too many requests. Please try again later." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (status === 402) {
+        return new Response(JSON.stringify({ error: "credits_exhausted", message: "Service temporarily unavailable." }), {
+          status: 402,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
 
-      // Fallback to algorithmic generation
-      console.log("AI failed, using fallback generation");
-      return fallbackResponse(from_iata, to_iata, departure_date, cabin_class);
+      return new Response(JSON.stringify({ error: "ai_unavailable", message: "Flight search is temporarily unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const aiData = await aiResponse.json();
@@ -112,13 +121,19 @@ Return ONLY a valid JSON array (no markdown, no explanation). Each flight object
     try {
       flights = JSON.parse(cleanJson);
     } catch {
-      console.error("Failed to parse AI response, using fallback. Raw:", rawContent.substring(0, 500));
-      return fallbackResponse(from_iata, to_iata, departure_date, cabin_class);
+      console.error("Failed to parse AI response. Raw:", rawContent.substring(0, 500));
+      return new Response(JSON.stringify({ error: "ai_unavailable", message: "Flight search is temporarily unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (!Array.isArray(flights) || flights.length === 0) {
-      console.error("AI returned empty/invalid array, using fallback");
-      return fallbackResponse(from_iata, to_iata, departure_date, cabin_class);
+      console.error("AI returned empty/invalid array");
+      return new Response(JSON.stringify({ error: "ai_unavailable", message: "Flight search is temporarily unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Add IDs and compute tags
