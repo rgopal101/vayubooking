@@ -20,8 +20,11 @@ serve(async (req) => {
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
-      console.error("LOVABLE_API_KEY not configured, using fallback");
-      return fallbackResponse(from_iata, to_iata, departure_date, cabin_class);
+      console.error("LOVABLE_API_KEY not configured");
+      return new Response(JSON.stringify({ error: "ai_unavailable", message: "Flight search is temporarily unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const totalPax = (adults || 1) + (children || 0) + (infants || 0);
