@@ -41,7 +41,7 @@ export default function HolidaysPage() {
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
-          <div className="badge-teal mx-auto mb-3 w-fit">
+          <div className="badge-teal-hero mx-auto mb-3 w-fit">
             <MapPin className="w-3.5 h-3.5" />
             Holiday Packages
           </div>

@@ -34,7 +34,7 @@ export default function VisaPage() {
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
-          <div className="badge-teal mx-auto mb-3 w-fit">
+          <div className="badge-teal-hero mx-auto mb-3 w-fit">
             <CreditCard className="w-3.5 h-3.5" />
             Visa Services
           </div>
