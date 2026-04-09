@@ -132,7 +132,8 @@ export default function FlightResults() {
   const [searchData, setSearchData] = useState<SearchData | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>("best");
   const [showFilters, setShowFilters] = useState(false);
-  const [isFallback, setIsFallback] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
 
   // Filters
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 200000]);
