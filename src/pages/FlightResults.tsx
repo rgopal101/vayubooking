@@ -571,7 +571,7 @@ export default function FlightResults() {
   );
 }
 
-function FlightCard({ flight, searchData, index, phone, isFallback = false }: { flight: Flight; searchData: SearchData; index: number; phone: string; isFallback?: boolean }) {
+function FlightCard({ flight, searchData, index, phone }: { flight: Flight; searchData: SearchData; index: number; phone: string }) {
   const [expanded, setExpanded] = useState(false);
   const color = getAirlineColor(flight.airline_code);
 
@@ -661,7 +661,7 @@ function FlightCard({ flight, searchData, index, phone, isFallback = false }: { 
 
           {/* Price + CTA */}
           <div className="flex items-center justify-between md:flex-col md:items-end gap-2 md:w-[180px] flex-shrink-0">
-            {!isFallback && (
+            {true && (
               <div className="text-right">
                 <p className="text-2xl font-display font-bold text-primary">${flight.price.toLocaleString("en-US")}</p>
                 <p className="text-xs text-muted-foreground">per person</p>
