@@ -387,8 +387,7 @@ export default function FlightResults() {
                 </div>
 
                 {/* Price */}
-                {true && (
-                  <div className="mb-6">
+                <div className="mb-6">
                     <h4 className="text-sm font-semibold text-foreground mb-3">Price Range</h4>
                     <Slider
                       min={0}
@@ -403,7 +402,6 @@ export default function FlightResults() {
                       <span>{formatPrice(priceRange[1])}</span>
                     </div>
                   </div>
-                )}
 
                 {/* Stops */}
                 <div className="mb-6">
@@ -661,12 +659,10 @@ function FlightCard({ flight, searchData, index, phone }: { flight: Flight; sear
 
           {/* Price + CTA */}
           <div className="flex items-center justify-between md:flex-col md:items-end gap-2 md:w-[180px] flex-shrink-0">
-            {true && (
-              <div className="text-right">
+            <div className="text-right">
                 <p className="text-2xl font-display font-bold text-primary">${flight.price.toLocaleString("en-US")}</p>
                 <p className="text-xs text-muted-foreground">per person</p>
               </div>
-            )}
             <div className="flex flex-col gap-1.5">
               <button className="btn-cta text-sm px-5 py-2.5 rounded-xl font-semibold whitespace-nowrap">
                 Select Flight
