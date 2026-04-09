@@ -151,69 +151,20 @@ export default function FlightResults() {
     }
   }, []);
 
-  const generateFallbackFlights = useCallback((data: SearchData): Flight[] => {
-    const airlines = [
-      { name: "Air India", code: "AI", type: "full" },
-      { name: "Emirates", code: "EK", type: "premium" },
-      { name: "United Airlines", code: "UA", type: "full" },
-      { name: "Delta Air Lines", code: "DL", type: "full" },
-      { name: "British Airways", code: "BA", type: "full" },
-      { name: "Lufthansa", code: "LH", type: "full" },
-      { name: "Qatar Airways", code: "QR", type: "premium" },
-      { name: "Singapore Airlines", code: "SQ", type: "premium" },
-      { name: "Turkish Airlines", code: "TK", type: "full" },
-      { name: "IndiGo", code: "6E", type: "lcc" },
-      { name: "Air Canada", code: "AC", type: "full" },
-      { name: "Vistara", code: "UK", type: "full" },
-    ];
-    const times = ["01:30","05:15","06:45","08:20","09:50","11:10","13:00","14:30","16:15","18:00","20:30","22:45"];
-    const durations = [510,615,765,860,1010,550,660,810,915,465,1040,1140];
-    const arrTimes = ["14:00","18:30","22:00","05:40","08:10","22:20","02:00","06:00","09:30","03:45","15:50","19:45"];
-    const aircraft = ["Boeing 777-300ER","Airbus A380-800","Boeing 787-9","Airbus A350-900","Boeing 737 MAX 8","Airbus A321neo"];
-    const stops = [0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0];
-    const stopAirports = [null,null,"DXB","LHR",null,"DOH",null,"IST","FRA",null,"SIN",null];
-    const stopCities = [null,null,"Dubai","London",null,"Doha",null,"Istanbul","Frankfurt",null,"Singapore",null];
-    const layovers = [null,null,"2h 15m","3h 00m",null,"1h 45m",null,"2h 30m","2h 00m",null,"3h 15m",null];
-
-    const cabin = data.cabin_class?.toLowerCase() || "economy";
-    const priceMultiplier = cabin.includes("business") ? 3.5 : cabin.includes("first") ? 6 : 1;
-    const basePrices = [320,450,380,520,610,490,350,580,420,190,680,550];
-
-    const result = airlines.map((al, i) => ({
-      id: `fallback-${i}`,
-      airline: al.name,
-      airline_code: al.code,
-      airline_type: al.type,
-      flight_number: `${al.code}-${1000 + Math.floor(Math.random() * 9000)}`,
-      departure_time: times[i],
-      arrival_time: arrTimes[i],
-      next_day_arrival: false,
-      duration: `${Math.floor(durations[i] / 60)}h ${durations[i] % 60}m`,
-      duration_minutes: durations[i],
-      stops: stops[i],
-      stop_airport: stopAirports[i],
-      stop_city: stopCities[i],
-      layover_duration: layovers[i],
-      price: Math.round(basePrices[i] * priceMultiplier),
-      refundable: i % 3 === 0,
-      cabin_baggage: "7 kg",
-      checkin_baggage: cabin.includes("economy") ? "23 kg" : "32 kg",
-      aircraft: aircraft[i % aircraft.length],
-      seats_left: Math.random() < 0.3 ? Math.floor(Math.random() * 5) + 1 : null,
-      tags: [] as string[],
-    }));
-
-    result.sort((a, b) => a.price - b.price);
-    if (result[0]) result[0].tags.push("Cheapest");
-    const fastest = [...result].sort((a, b) => a.duration_minutes - b.duration_minutes)[0];
-    if (fastest) fastest.tags.push("Fastest");
-
-    return result;
-  }, []);
+  // Redirect countdown when API error occurs
+  useEffect(() => {
+    if (redirectCountdown === null) return;
+    if (redirectCountdown <= 0) {
+      navigate("/contact", { replace: true });
+      return;
+    }
+    const timer = setTimeout(() => setRedirectCountdown(redirectCountdown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [redirectCountdown, navigate]);
 
   const fetchFlights = useCallback(async (data: SearchData) => {
     setLoading(true);
-    setIsFallback(false);
+    setApiError(null);
 
     // Check cache first
     const cacheKey = getCacheKey(data);
@@ -243,22 +194,25 @@ export default function FlightResults() {
       });
 
       if (fnError) throw fnError;
-      if (result?.error) throw new Error(result.error);
+      if (result?.error) throw new Error(result.message || result.error);
 
       const flightData = result?.flights || [];
+      if (flightData.length === 0) {
+        throw new Error("No flights available for this route.");
+      }
       setFlights(flightData);
       updatePriceBounds(flightData);
       setCachedFlights(cacheKey, flightData);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error fetching flights:", err);
-      const fallback = generateFallbackFlights(data);
-      setFlights(fallback);
-      setIsFallback(true);
-      updatePriceBounds(fallback);
+      setApiError(
+        "Due to some technical issue, we are not able to show flight results at the moment. Please contact support for assistance."
+      );
+      setRedirectCountdown(5);
     } finally {
       setLoading(false);
     }
-  }, [updatePriceBounds, generateFallbackFlights]);
+  }, [updatePriceBounds]);
 
   useEffect(() => {
     const raw = sessionStorage.getItem("flight_search");
