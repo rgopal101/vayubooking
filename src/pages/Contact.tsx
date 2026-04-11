@@ -34,7 +34,7 @@ export default function ContactPage() {
 
   return (
     <Layout
-      title="Contact Us | Vayu Travels"
+      title="Contact Us | Vayubooking"
       description="Get in touch with our travel experts. Call, email, or visit us. We're here to help plan your perfect trip."
     >
       {/* Hero */}
