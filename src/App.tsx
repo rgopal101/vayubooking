@@ -65,11 +65,13 @@ import CustomerDashboard from "./pages/customer/CustomerDashboard";
 import DashboardHome from "./pages/customer/DashboardHome";
 import MyBookings from "./pages/customer/MyBookings";
 import MyReferrals from "./pages/customer/MyReferrals";
+import MyLoyalty from "./pages/customer/MyLoyalty";
 import CustomerProfile from "./pages/customer/CustomerProfile";
 
 // Admin new modules
 import AdminBookings from "./pages/admin/AdminBookings";
 import AdminReferrals from "./pages/admin/AdminReferrals";
+import AdminLoyalty from "./pages/admin/AdminLoyalty";
 import AdminCurrencyRates from "./pages/admin/AdminCurrencyRates";
 
 const queryClient = new QueryClient();
@@ -108,6 +110,7 @@ const App = () => (
               <Route index element={<DashboardHome />} />
               <Route path="bookings" element={<MyBookings />} />
               <Route path="referrals" element={<MyReferrals />} />
+              <Route path="loyalty" element={<MyLoyalty />} />
               <Route path="profile" element={<CustomerProfile />} />
             </Route>
 
@@ -141,6 +144,7 @@ const App = () => (
               <Route path="my-profile" element={<MyProfile />} />
               <Route path="bookings" element={<AdminBookings />} />
               <Route path="referrals" element={<AdminReferrals />} />
+              <Route path="loyalty" element={<AdminLoyalty />} />
               <Route path="currency-rates" element={<AdminCurrencyRates />} />
             </Route>
             <Route path="/verify/:ref" element={<VerifySignature />} />
