@@ -415,6 +415,89 @@ export type Database = {
         }
         Relationships: []
       }
+      loyalty_rules: {
+        Row: {
+          action_type: string
+          created_at: string
+          id: string
+          is_active: boolean
+          label: string
+          max_points: number | null
+          min_amount: number | null
+          points: number
+          points_type: string
+          updated_at: string
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label: string
+          max_points?: number | null
+          min_amount?: number | null
+          points?: number
+          points_type?: string
+          updated_at?: string
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          max_points?: number | null
+          min_amount?: number | null
+          points?: number
+          points_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      loyalty_transactions: {
+        Row: {
+          action_type: string
+          balance_after: number
+          created_at: string
+          description: string | null
+          id: string
+          points: number
+          points_type: string
+          profile_id: string
+          reference_id: string | null
+        }
+        Insert: {
+          action_type: string
+          balance_after?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          points?: number
+          points_type?: string
+          profile_id: string
+          reference_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          balance_after?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          points?: number
+          points_type?: string
+          profile_id?: string
+          reference_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loyalty_transactions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_items: {
         Row: {
           created_at: string
@@ -632,6 +715,7 @@ export type Database = {
           created_at: string
           gender: string | null
           id: string
+          loyalty_points: number
           mobile: string | null
           name: string
           profile_picture: string | null
@@ -646,6 +730,7 @@ export type Database = {
           created_at?: string
           gender?: string | null
           id?: string
+          loyalty_points?: number
           mobile?: string | null
           name?: string
           profile_picture?: string | null
@@ -660,6 +745,7 @@ export type Database = {
           created_at?: string
           gender?: string | null
           id?: string
+          loyalty_points?: number
           mobile?: string | null
           name?: string
           profile_picture?: string | null

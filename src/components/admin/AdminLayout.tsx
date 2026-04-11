@@ -5,7 +5,7 @@ import { useRole } from "@/hooks/useRole";
 import {
   LayoutDashboard, FileText, PenLine, Menu as MenuIcon, Users,
   FileSignature, MessageSquare, Settings, LogOut, ChevronLeft, ChevronRight, PanelLeft,
-  ChevronDown, List, PlusCircle, Tag, Gift, MessageCircle, Shield, UserCircle, Database, HardDrive
+  ChevronDown, List, PlusCircle, Tag, Gift, MessageCircle, Shield, UserCircle, Database, HardDrive, Star
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -67,6 +67,7 @@ const menuItems: MenuItem[] = [
   { label: "Signature Forms", icon: FileSignature, path: "/admin/signatures", permission: "signatures" },
   { label: "Bookings", icon: List, path: "/admin/bookings", permission: "bookings" },
   { label: "Referrals", icon: Gift, path: "/admin/referrals", permission: "referrals" },
+  { label: "Loyalty Points", icon: Star, path: "/admin/loyalty", permission: "loyalty" },
   { label: "Currency Rates", icon: Tag, path: "/admin/currency-rates", permission: "currency_rates" },
   { label: "Users", icon: Users, path: "/admin/users", permission: "users" },
   {

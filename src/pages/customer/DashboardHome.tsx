@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Ticket, Gift, Wallet, Copy } from "lucide-react";
+import { Ticket, Gift, Wallet, Copy, Star } from "lucide-react";
 import { toast } from "sonner";
 
 export default function DashboardHome() {
@@ -37,6 +37,7 @@ export default function DashboardHome() {
     { label: "My Bookings", value: stats.bookings, icon: Ticket, color: "bg-primary/10 text-primary" },
     { label: "Referrals", value: stats.referrals, icon: Gift, color: "bg-green-100 text-green-600" },
     { label: "Wallet Balance", value: `₹${(profile as any)?.wallet_balance || 0}`, icon: Wallet, color: "bg-amber-100 text-amber-600" },
+    { label: "Loyalty Points", value: (profile as any)?.loyalty_points ?? 0, icon: Star, color: "bg-purple-100 text-purple-600" },
   ];
 
   return (
@@ -44,7 +45,7 @@ export default function DashboardHome() {
       <h1 className="font-display text-2xl font-bold text-foreground mb-1">Welcome, {profile?.name || "User"}!</h1>
       <p className="text-sm text-muted-foreground mb-6">Here's your account overview</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {cards.map(c => (
           <div key={c.label} className="bg-card border border-border rounded-2xl p-5 flex items-center gap-4">
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${c.color}`}>
