@@ -23,7 +23,7 @@ const popularRoutes = [
 export default function FlightsPage() {
   return (
     <Layout
-      title="Book Cheap Flights | Vayu Travels"
+      title="Book Cheap Flights | Vayubooking"
       description="Search and book domestic and international flights at the best prices. Compare airlines, get best deals."
     >
       {/* Hero */}

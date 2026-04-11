@@ -28,7 +28,7 @@ const steps = [
 export default function VisaPage() {
   return (
     <Layout
-      title="Visa Services | Vayu Travels"
+      title="Visa Services | Vayubooking"
       description="Expert visa assistance for 50+ countries. Tourist, business, student visas with fast processing and guaranteed results."
     >
       {/* Hero */}

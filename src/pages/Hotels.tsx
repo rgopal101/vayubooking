@@ -61,7 +61,7 @@ export default function HotelsPage() {
 
   return (
     <Layout
-      title="Hotel Booking | Vayu Travels"
+      title="Hotel Booking | Vayubooking"
       description="Book hotels worldwide at best prices. Luxury resorts, boutique hotels, budget stays. Best rates guaranteed."
     >
       {/* Hero */}

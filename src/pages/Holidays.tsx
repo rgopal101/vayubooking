@@ -35,7 +35,7 @@ export default function HolidaysPage() {
 
   return (
     <Layout
-      title="Holiday Packages | Vayu Travels"
+      title="Holiday Packages | Vayubooking"
       description="Explore curated holiday packages to top destinations. Honeymoon, luxury, adventure and family tours. Best prices guaranteed."
     >
       {/* Hero */}

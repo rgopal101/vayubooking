@@ -292,7 +292,7 @@ export default function FlightResults() {
   if (!searchData) return null;
 
   return (
-    <Layout title={`Flights ${searchData.from_iata} → ${searchData.to_iata} | Vayu Travels`} description="Search results for flights">
+    <Layout title={`Flights ${searchData.from_iata} → ${searchData.to_iata} | Vayubooking`} description="Search results for flights">
       {/* Top bar */}
       <div className="bg-brand-gradient pt-24 pb-4">
         <div className="container-site">
