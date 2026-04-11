@@ -7,6 +7,7 @@ import HeroBanner from "@/components/HeroBanner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sanitizeHtml, extractContent } from "@/lib/htmlUtils";
 
+
 type ContentType = "page" | "blog" | "offer";
 
 type PageData = {
@@ -19,6 +20,7 @@ type PageData = {
   content: string;
   image: string | null;
   contentType: ContentType;
+  show_flight_form: boolean;
 };
 
 export default function DynamicPage() {
@@ -52,6 +54,7 @@ export default function DynamicPage() {
           content: extractContent(pageData.content),
           image: pageData.image ?? null,
           contentType: "page",
+          show_flight_form: (pageData as any).show_flight_form ?? true,
         });
         setLoading(false);
         return;
@@ -117,6 +120,7 @@ export default function DynamicPage() {
         title={page.title}
         image={page.image}
         breadcrumbs={[{ label: page.title }]}
+        showFlightForm={page.show_flight_form}
       />
 
       <section className="py-12 md:py-16 bg-background">
@@ -149,6 +153,7 @@ export default function DynamicPage() {
           </article>
         </div>
       </section>
+
     </Layout>
   );
 }

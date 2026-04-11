@@ -12,6 +12,7 @@ import { Calendar, User, ChevronLeft, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { sanitizeHtml, stripHtml } from "@/lib/htmlUtils";
 
+
 type Blog = {
   id: string;
   title: string;
@@ -27,6 +28,7 @@ type Blog = {
   created_at: string;
   added_by: string | null;
   category_id: string | null;
+  show_flight_form: boolean;
 };
 
 type RelatedBlog = {
@@ -72,7 +74,7 @@ export default function BlogDetail() {
       }
 
       const content = data.long_description || data.short_description || "";
-      setBlog({ ...data, content });
+      setBlog({ ...data, content, show_flight_form: (data as any).show_flight_form ?? true });
 
       // Parallel fetches
       const [relatedRes, recentRes, catRes, allBlogsRes] = await Promise.all([
@@ -167,6 +169,7 @@ export default function BlogDetail() {
             <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" /> {format(new Date(blog.created_at), "MMMM dd, yyyy")}</span>
           </div>
         }
+        showFlightForm={blog.show_flight_form}
       />
 
       {/* Content + Sidebar */}
@@ -303,6 +306,7 @@ export default function BlogDetail() {
           </div>
         </section>
       )}
+
     </Layout>
   );
 }

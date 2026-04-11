@@ -1,10 +1,12 @@
-import { ReactNode } from "react";
+import { ReactNode, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import {
   Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink,
   BreadcrumbSeparator, BreadcrumbPage,
 } from "@/components/ui/breadcrumb";
 import { Home } from "lucide-react";
+
+const FlightSearchForm = lazy(() => import("@/components/FlightSearchForm"));
 
 interface BreadcrumbEntry {
   label: string;
@@ -18,11 +20,12 @@ interface HeroBannerProps {
   breadcrumbs: BreadcrumbEntry[];
   badge?: ReactNode;
   meta?: ReactNode;
+  showFlightForm?: boolean;
 }
 
-export default function HeroBanner({ title, subtitle, image, breadcrumbs, badge, meta }: HeroBannerProps) {
+export default function HeroBanner({ title, subtitle, image, breadcrumbs, badge, meta, showFlightForm = false }: HeroBannerProps) {
   return (
-    <section className="relative min-h-[340px] md:min-h-[420px] flex items-end overflow-hidden">
+    <section className={`relative ${showFlightForm ? 'min-h-[500px] md:min-h-[600px] overflow-visible z-20' : 'min-h-[340px] md:min-h-[420px] overflow-hidden'} flex items-end`}>
       {/* Background image with parallax-like effect */}
       {image ? (
         <img
@@ -40,7 +43,7 @@ export default function HeroBanner({ title, subtitle, image, breadcrumbs, badge,
       <div className="absolute inset-0 bg-gradient-to-t from-[hsl(var(--hero-overlay)/0.92)] via-[hsl(var(--hero-overlay)/0.6)] to-[hsl(var(--hero-overlay)/0.3)]" />
 
       {/* Content */}
-      <div className="relative container-site w-full pb-10 pt-32 md:pt-40 md:pb-14 text-center">
+      <div className={`relative container-site w-full ${showFlightForm ? 'pt-28 md:pt-36 pb-8 md:pb-10' : 'pb-10 pt-32 md:pt-40 md:pb-14'} text-center`}>
         {badge && <div className="mb-4 animate-fade-in">{badge}</div>}
 
         <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-extrabold text-white leading-tight mb-3 animate-fade-in-up max-w-4xl mx-auto">
@@ -83,14 +86,26 @@ export default function HeroBanner({ title, subtitle, image, breadcrumbs, badge,
             </BreadcrumbList>
           </Breadcrumb>
         </div>
+
+        {/* Flight Search Form inside hero */}
+        {showFlightForm && (
+          <div
+            className="max-w-[1100px] mx-auto mt-8 animate-fade-in-up delay-200 relative z-30 overflow-visible"
+            style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }}
+          >
+            <Suspense
+              fallback={
+                <div className="h-48 bg-card/90 backdrop-blur-sm animate-pulse flex items-center justify-center text-muted-foreground text-sm">
+                  Loading search form…
+                </div>
+              }
+            >
+              <FlightSearchForm />
+            </Suspense>
+          </div>
+        )}
       </div>
 
-      {/* Wave separator */}
-      <div className="absolute bottom-0 left-0 right-0">
-        <svg viewBox="0 0 1440 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-8 md:h-12" preserveAspectRatio="none">
-          <path d="M0 48h1440V24c-240 20-480 28-720 24S240 28 0 0v48z" fill="hsl(var(--background))" />
-        </svg>
-      </div>
     </section>
   );
 }

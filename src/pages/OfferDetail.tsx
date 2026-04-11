@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Tag, ExternalLink, Copy, Check, Flame } from "lucide-react";
 import { sanitizeHtml, stripHtml } from "@/lib/htmlUtils";
 
+
 type Offer = {
   id: string;
   name: string;
@@ -24,6 +25,7 @@ type Offer = {
   status: string;
   created_at: string;
   category_id: string | null;
+  show_flight_form: boolean;
 };
 
 type RecentOffer = {
@@ -64,7 +66,7 @@ export default function OfferDetail() {
         return;
       }
 
-      setOffer(data);
+      setOffer({ ...data, show_flight_form: (data as any).show_flight_form ?? true });
 
       const [recentRes, catRes, allRes] = await Promise.all([
         supabase
@@ -145,6 +147,7 @@ export default function OfferDetail() {
             <Flame className="w-3.5 h-3.5" /> Hot Offer
           </Badge>
         }
+        showFlightForm={offer.show_flight_form}
       />
 
       <section className="py-12 md:py-16 bg-background">
@@ -243,6 +246,7 @@ export default function OfferDetail() {
           />
         </div>
       </section>
+
     </Layout>
   );
 }
