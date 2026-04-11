@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { LayoutDashboard, Ticket, Gift, User, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, Ticket, Gift, User, LogOut, Menu, X, Star } from "lucide-react";
 import logoImg from "@/assets/logo.png";
 
 const navItems = [
   { label: "Dashboard", href: "/customer/dashboard", icon: LayoutDashboard },
   { label: "My Bookings", href: "/customer/dashboard/bookings", icon: Ticket },
   { label: "Referrals", href: "/customer/dashboard/referrals", icon: Gift },
+  { label: "Loyalty", href: "/customer/dashboard/loyalty", icon: Star },
   { label: "Profile", href: "/customer/dashboard/profile", icon: User },
 ];
 
