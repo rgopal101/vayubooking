@@ -271,14 +271,12 @@ export default function Home() {
             );
             return isMobile ? (
               <Swiper
-                modules={[Autoplay, Navigation]}
+                modules={[Autoplay]}
                 autoplay={{ delay: 2500, disableOnInteraction: false }}
                 spaceBetween={12}
                 slidesPerView={1}
                 centeredSlides
                 loop
-                navigation
-                className="trust-badges-swiper"
               >
                 {badges.map((b) => (
                   <SwiperSlide key={b.label}>{badgeCard(b)}</SwiperSlide>
