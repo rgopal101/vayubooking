@@ -16,7 +16,7 @@ export default function CustomerProfile() {
   useEffect(() => {
     if (!user) return;
     supabase.from("profiles").select("*").eq("user_id", user.id).single().then(({ data }) => {
-      if (data) { setName(data.name); setMobile(data.mobile || ""); setGender(data.gender || ""); setEmail((data as any).email || user?.email || ""); }
+      if (data) { setName(data.name); setMobile(data.mobile || ""); setGender(data.gender || ""); setEmail((data as any).email || ""); }
     });
   }, [user]);
 
