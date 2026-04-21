@@ -41,6 +41,7 @@ export default function CurrencySelector() {
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted transition-colors"
       >
@@ -55,6 +56,7 @@ export default function CurrencySelector() {
           <div className="absolute right-0 top-full mt-1 w-48 bg-card border border-border rounded-xl shadow-lg z-50 py-1">
             {currencies.map(c => (
               <button
+                type="button"
                 key={c.currency_code}
                 onClick={() => { selectCurrency(c.currency_code); setOpen(false); }}
                 className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-muted transition-colors ${c.currency_code === selected ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
