@@ -36,7 +36,7 @@ export default function CustomerSignup() {
 
       if (data.user) {
         // Update profile with mobile
-        await supabase.from("profiles").update({ mobile: form.mobile || null }).eq("user_id", data.user.id);
+        await supabase.from("profiles").update({ mobile: form.mobile || null, email: form.email.trim() } as any).eq("user_id", data.user.id);
         // Assign customer role
         await supabase.from("user_roles").insert({ user_id: data.user.id, role: "customer" as any });
 

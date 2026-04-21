@@ -30,8 +30,8 @@ export default function Header() {
 
   useEffect(() => {
     if (user) {
-      supabase.from("profiles").select("name").eq("user_id", user.id).single().then(({ data }) => {
-        setProfileName(data?.name || user.email?.split("@")[0] || null);
+      supabase.from("profiles").select("name, email").eq("user_id", user.id).single().then(({ data }) => {
+        setProfileName(data?.name || data?.email?.split("@")[0] || null);
       });
     } else {
       setProfileName(null);

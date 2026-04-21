@@ -55,7 +55,7 @@ export default function Dashboard() {
     <div>
       <div className="mb-8">
         <h1 className="font-display text-2xl md:text-3xl font-bold text-foreground">
-          Welcome back{user?.email ? `, ${user.email.split("@")[0]}` : ""}!
+          Welcome back!
         </h1>
         <p className="text-muted-foreground text-sm mt-1">Here's an overview of your website.</p>
       </div>
