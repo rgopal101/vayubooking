@@ -226,8 +226,8 @@ export default function Home() {
       {/* ═══════════════ TRUST BADGES ═══════════════ */}
       <section className="py-6 bg-background border-b border-border/50">
         <div className="container-site">
-          <div className="flex flex-wrap items-center justify-center gap-4 md:gap-8">
-            {[
+          {(() => {
+            const badges = [
               {
                 icon: Globe,
                 label: "IATA",
@@ -252,7 +252,8 @@ export default function Home() {
                 sub: "Get $25 Bonus",
                 gradient: "from-[hsl(var(--cta))] to-[hsl(var(--cta)/0.8)]",
               },
-            ].map(({ icon: Icon, label, sub, gradient }) => (
+            ];
+            const badgeCard = ({ icon: Icon, label, sub, gradient }: typeof badges[0]) => (
               <div
                 key={label}
                 className="group flex items-center gap-3 px-5 py-3 rounded-xl bg-card border border-border/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-default"
@@ -265,8 +266,26 @@ export default function Home() {
                   <p className="text-muted-foreground text-xs leading-tight">{sub}</p>
                 </div>
               </div>
-            ))}
-          </div>
+            );
+            return isMobile ? (
+              <Swiper
+                modules={[Autoplay]}
+                autoplay={{ delay: 2500, disableOnInteraction: false }}
+                spaceBetween={12}
+                slidesPerView={2.2}
+                centeredSlides={false}
+                loop
+              >
+                {badges.map((b) => (
+                  <SwiperSlide key={b.label}>{badgeCard(b)}</SwiperSlide>
+                ))}
+              </Swiper>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-4 md:gap-8">
+                {badges.map((b) => badgeCard(b))}
+              </div>
+            );
+          })()}
         </div>
       </section>
 
