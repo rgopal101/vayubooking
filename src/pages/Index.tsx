@@ -269,13 +269,14 @@ export default function Home() {
                 </div>
               </div>
             );
-            return isMobile ? (
+            const isTablet = typeof window !== 'undefined' && window.innerWidth < 1024;
+            return (isMobile || isTablet) ? (
               <Swiper
                 modules={[Autoplay]}
                 autoplay={{ delay: 2500, disableOnInteraction: false }}
                 spaceBetween={12}
-                slidesPerView={1}
-                centeredSlides
+                slidesPerView={isMobile ? 1 : 3}
+                centeredSlides={isMobile}
                 loop
               >
                 {badges.map((b) => (
