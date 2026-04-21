@@ -13,6 +13,7 @@ const ALLOWED_CURRENCIES: Record<string, string> = {
 export function useCurrency() {
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [selected, setSelected] = useState<string>(localStorage.getItem("vb_currency") || "INR");
+  const [usdRate, setUsdRate] = useState<number>(83.5);
 
   useEffect(() => {
     supabase.from("currency_rates").select("*").eq("is_active", true).then(({ data }) => {
@@ -21,6 +22,8 @@ export function useCurrency() {
           .filter(c => c.currency_code in ALLOWED_CURRENCIES)
           .map(c => ({ ...c, flag: ALLOWED_CURRENCIES[c.currency_code] }));
         setCurrencies(filtered);
+        const usd = (data as Currency[]).find(c => c.currency_code === "USD");
+        if (usd) setUsdRate(usd.rate_to_inr);
       }
     });
   }, []);
@@ -34,11 +37,15 @@ export function useCurrency() {
   const current = currencies.find(c => c.currency_code === selected) || { currency_code: "INR", symbol: "₹", rate_to_inr: 1, currency_name: "Indian Rupee" };
 
   const convert = (amountInINR: number) => {
-    if (current.rate_to_inr === 0 || current.rate_to_inr === 1) return amountInINR;
-    return Math.round(amountInINR / current.rate_to_inr);
+    // Flight prices come in USD from AI. Convert: USD amount → INR → target currency
+    // amountInUSD * usdRate = amount in INR, then / target rate = amount in target currency
+    if (current.currency_code === "USD") return amountInINR; // prices are already in USD
+    const inrAmount = amountInINR * usdRate;
+    if (current.rate_to_inr === 0 || current.rate_to_inr === 1) return Math.round(inrAmount);
+    return Math.round(inrAmount / current.rate_to_inr);
   };
 
-  const formatPrice = (amountInINR: number) => `${current.symbol}${convert(amountInINR).toLocaleString()}`;
+  const formatPrice = (amountInUSD: number) => `${current.symbol}${convert(amountInUSD).toLocaleString()}`;
 
   return { currencies, selected, selectCurrency, current, convert, formatPrice };
 }
