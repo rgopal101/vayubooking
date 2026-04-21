@@ -7,6 +7,7 @@ import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/components/CurrencySelector";
+import CurrencySelector from "@/components/CurrencySelector";
 
 interface Flight {
   id: string;
@@ -361,9 +362,12 @@ export default function FlightResults() {
               ))}
             </div>
             {!loading && (
-              <p className="text-sm text-muted-foreground">
-                <span className="font-semibold text-foreground">{sortedFlights.length}</span> flights found
-              </p>
+              <div className="flex items-center gap-3">
+                <CurrencySelector />
+                <p className="text-sm text-muted-foreground hidden sm:block">
+                  <span className="font-semibold text-foreground">{sortedFlights.length}</span> flights found
+                </p>
+              </div>
             )}
           </div>
         </div>
