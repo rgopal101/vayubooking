@@ -28,6 +28,15 @@ export function useCurrency() {
     });
   }, []);
 
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const code = (e as CustomEvent).detail;
+      if (code) setSelected(code);
+    };
+    window.addEventListener("currency-change", handler);
+    return () => window.removeEventListener("currency-change", handler);
+  }, []);
+
   const selectCurrency = (code: string) => {
     setSelected(code);
     localStorage.setItem("vb_currency", code);
