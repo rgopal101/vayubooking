@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Phone, Mail, MapPin, Facebook, Twitter, Instagram, Youtube, Linkedin, MessageCircle, Plus, Minus, type LucideIcon } from "lucide-react";
+import { Phone, Mail, MapPin, Facebook, Twitter, Instagram, Youtube, Linkedin, MessageCircle, Plus, Minus, CreditCard, type LucideIcon } from "lucide-react";
 import logoImg from "@/assets/logo.png";
 import { useMenus } from "@/hooks/useMenus";
 import { getIconForUrl } from "@/lib/icons";
@@ -237,6 +237,45 @@ export default function Footer() {
                 <Icon className="w-4 h-4" />
               </a>
             ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Payment Methods & Currencies */}
+      <div className="border-t border-white/10">
+        <div className="container-site py-5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2 flex-wrap justify-center">
+              <span className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mr-1">We Accept</span>
+              {[
+                { name: "Visa", letters: "VISA", bg: "bg-[#1A1F71]" },
+                { name: "Mastercard", letters: "MC", bg: "bg-[#EB001B]" },
+                { name: "Amex", letters: "AMEX", bg: "bg-[#006FCF]" },
+                { name: "Discover", letters: "DISC", bg: "bg-[#FF6000]" },
+                { name: "Zelle", letters: "Z", bg: "bg-[#6D1ED4]" },
+                { name: "Interac", letters: "INT", bg: "bg-[#FFCB05] !text-black" },
+                { name: "Wire Transfer", letters: "WIRE", bg: "bg-white/20" },
+              ].map((pm) => (
+                <div
+                  key={pm.name}
+                  title={pm.name}
+                  className={`inline-flex items-center justify-center px-2.5 py-1.5 rounded-md ${pm.bg} text-white text-[10px] font-bold tracking-wide opacity-80 hover:opacity-100 hover:scale-105 transition-all duration-200 cursor-default min-w-[42px]`}
+                >
+                  {pm.letters}
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap justify-center">
+              <span className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mr-1">Currencies</span>
+              {["USD", "CAD", "INR"].map((cur) => (
+                <span
+                  key={cur}
+                  className="inline-flex items-center justify-center px-2 py-1 rounded-md bg-white/10 border border-white/15 text-white/70 text-[10px] font-bold tracking-wide hover:text-white hover:bg-white/20 transition-all duration-200 cursor-default"
+                >
+                  {cur}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </div>
