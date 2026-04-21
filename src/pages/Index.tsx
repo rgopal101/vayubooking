@@ -24,6 +24,7 @@ import {
   Zap,
   CreditCard,
 } from "lucide-react";
+import { Lock, Gift, BadgeCheck } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, Autoplay } from "swiper/modules";
 // @ts-ignore
@@ -216,6 +217,53 @@ export default function Home() {
               <div key={s.label}>
                 <p className="font-display text-3xl font-bold text-cta mb-1">{s.value}</p>
                 <p className="text-primary-foreground/70 text-sm">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════ TRUST BADGES ═══════════════ */}
+      <section className="py-6 bg-background border-b border-border/50">
+        <div className="container-site">
+          <div className="flex flex-wrap items-center justify-center gap-4 md:gap-8">
+            {[
+              {
+                icon: Globe,
+                label: "IATA",
+                sub: "Accredited Agent",
+                gradient: "from-[hsl(var(--primary))] to-[hsl(var(--primary)/0.7)]",
+              },
+              {
+                icon: BadgeCheck,
+                label: "TRUE",
+                sub: "Verified Partner",
+                gradient: "from-emerald-500 to-emerald-600",
+              },
+              {
+                icon: Lock,
+                label: "SSL Secure",
+                sub: "256-bit Encryption",
+                gradient: "from-amber-500 to-amber-600",
+              },
+              {
+                icon: Gift,
+                label: "Refer & Earn",
+                sub: "Get $25 Bonus",
+                gradient: "from-[hsl(var(--cta))] to-[hsl(var(--cta)/0.8)]",
+              },
+            ].map(({ icon: Icon, label, sub, gradient }) => (
+              <div
+                key={label}
+                className="group flex items-center gap-3 px-5 py-3 rounded-xl bg-card border border-border/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-default"
+              >
+                <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300`}>
+                  <Icon className="w-5 h-5 text-white" />
+                </div>
+                <div className="text-left">
+                  <p className="font-display font-bold text-foreground text-sm leading-tight">{label}</p>
+                  <p className="text-muted-foreground text-xs leading-tight">{sub}</p>
+                </div>
               </div>
             ))}
           </div>
