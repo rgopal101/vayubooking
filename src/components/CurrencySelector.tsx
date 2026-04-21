@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ChevronDown } from "lucide-react";
 
-type Currency = { currency_code: string; currency_name: string; symbol: string; rate_to_inr: number };
+type Currency = { currency_code: string; currency_name: string; symbol: string; rate_to_inr: number; flag?: string };
+
+const ALLOWED_CURRENCIES: Record<string, string> = {
+  USD: "🇺🇸",
+  CAD: "🇨🇦",
+  INR: "🇮🇳",
+};
 
 export function useCurrency() {
   const [currencies, setCurrencies] = useState<Currency[]>([]);
@@ -10,7 +16,12 @@ export function useCurrency() {
 
   useEffect(() => {
     supabase.from("currency_rates").select("*").eq("is_active", true).then(({ data }) => {
-      if (data) setCurrencies(data as any);
+      if (data) {
+        const filtered = (data as Currency[])
+          .filter(c => c.currency_code in ALLOWED_CURRENCIES)
+          .map(c => ({ ...c, flag: ALLOWED_CURRENCIES[c.currency_code] }));
+        setCurrencies(filtered);
+      }
     });
   }, []);
 
@@ -43,26 +54,28 @@ export default function CurrencySelector() {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted transition-colors"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted transition-colors whitespace-nowrap"
       >
-        <span>{current?.symbol || "₹"}</span>
-        <span className="hidden sm:inline">{selected}</span>
-        <ChevronDown className="w-3 h-3" />
+        <span className="text-base leading-none">{current?.flag || ALLOWED_CURRENCIES[selected] || "🇮🇳"}</span>
+        <span className="text-sm">{current?.symbol || "₹"}</span>
+        <span className="hidden sm:inline text-sm">{selected}</span>
+        <ChevronDown className="w-3 h-3 text-muted-foreground" />
       </button>
 
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1 w-48 bg-card border border-border rounded-xl shadow-lg z-50 py-1">
+          <div className="absolute right-0 top-full mt-1 w-52 bg-card border border-border rounded-xl shadow-lg z-50 py-1">
             {currencies.map(c => (
               <button
                 type="button"
                 key={c.currency_code}
                 onClick={() => { selectCurrency(c.currency_code); setOpen(false); }}
-                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-muted transition-colors ${c.currency_code === selected ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
+                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-3 hover:bg-muted transition-colors ${c.currency_code === selected ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
               >
-                <span className="w-6 text-center font-medium">{c.symbol}</span>
-                <span>{c.currency_name}</span>
+                <span className="text-lg leading-none">{c.flag}</span>
+                <span className="flex-1">{c.currency_code}</span>
+                <span className="text-muted-foreground">{c.symbol}</span>
               </button>
             ))}
           </div>
