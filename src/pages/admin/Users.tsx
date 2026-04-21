@@ -54,7 +54,7 @@ export default function UsersPage() {
       const { data: signupData, error: signupError } = await supabase.auth.signUp({ email: formEmail.trim(), password: formPassword, options: { data: { name: formName.trim() } } });
       if (signupError) { setSaving(false); return Swal.fire("Error", signupError.message, "error"); }
       if (signupData.user) {
-        await supabase.from("profiles").update({ name: formName.trim(), mobile: formMobile || null, gender: formGender || null }).eq("user_id", signupData.user.id);
+        await supabase.from("profiles").update({ name: formName.trim(), mobile: formMobile || null, gender: formGender || null, email: formEmail.trim() } as any).eq("user_id", signupData.user.id);
         await supabase.from("user_roles").insert({ user_id: signupData.user.id, role: formRole as any });
       }
     }
