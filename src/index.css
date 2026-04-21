@@ -517,6 +517,10 @@
 }
 
 /* Trust Badges Swiper Navigation Arrows */
+.trust-badges-swiper {
+  position: relative;
+  padding: 0 36px;
+}
 .trust-badges-swiper .swiper-button-prev,
 .trust-badges-swiper .swiper-button-next {
   width: 28px;
@@ -525,6 +529,15 @@
   border: 1px solid hsl(var(--border));
   border-radius: 50%;
   box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  top: 50%;
+  transform: translateY(-50%);
+  margin-top: 0;
+}
+.trust-badges-swiper .swiper-button-prev {
+  left: 0;
+}
+.trust-badges-swiper .swiper-button-next {
+  right: 0;
 }
 .trust-badges-swiper .swiper-button-prev::after,
 .trust-badges-swiper .swiper-button-next::after {
