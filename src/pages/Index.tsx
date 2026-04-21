@@ -31,6 +31,8 @@ import { Pagination, Autoplay, Navigation } from "swiper/modules";
 import "swiper/css";
 // @ts-ignore
 import "swiper/css/pagination";
+// @ts-ignore
+import "swiper/css/navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettings } from "@/hooks/useSettings";
 
