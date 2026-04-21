@@ -248,20 +248,34 @@ export default function Footer() {
             <div className="flex items-center gap-2 flex-wrap justify-center">
               <span className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mr-1">We Accept</span>
               {[
-                { name: "Visa", letters: "VISA", bg: "bg-[#1A1F71]" },
-                { name: "Mastercard", letters: "MC", bg: "bg-[#EB001B]" },
-                { name: "Amex", letters: "AMEX", bg: "bg-[#006FCF]" },
-                { name: "Discover", letters: "DISC", bg: "bg-[#FF6000]" },
-                { name: "Zelle", letters: "Z", bg: "bg-[#6D1ED4]" },
-                { name: "Interac", letters: "INT", bg: "bg-[#FFCB05] !text-black" },
-                { name: "Wire Transfer", letters: "WIRE", bg: "bg-white/20" },
+                { name: "Visa", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#1A1F71"/><path d="M19.5 21h-3l1.9-10h3l-1.9 10zm13.1-9.7c-.6-.2-1.5-.5-2.7-.5-3 0-5.1 1.5-5.1 3.7 0 1.6 1.5 2.5 2.7 3.1 1.2.5 1.6.9 1.6 1.4 0 .8-.9 1.1-1.8 1.1-1.2 0-1.8-.2-2.8-.6l-.4-.2-.4 2.5c.7.3 2 .6 3.3.6 3.2 0 5.2-1.5 5.2-3.8 0-1.3-.8-2.2-2.5-3-1-.5-1.7-.9-1.7-1.4 0-.5.5-1 1.7-1 1 0 1.7.2 2.2.4l.3.1.4-2.4zM37.6 11H35c-.8 0-1.4.2-1.7 1l-4.9 9h3.5l.7-1.9h4.2l.4 1.9H40l-2.4-10zm-4 6.5l1.3-3.5.4-1.1.2 1.1.8 3.5h-2.7zM16.4 11l-2.8 6.8-.3-1.5c-.5-1.7-2.1-3.6-3.9-4.5l2.7 9.2h3.2L19.7 11h-3.3z" fill="#fff"/><path d="M11.5 11H6.6l-.1.3c3.8.9 6.3 3.2 7.3 5.9l-1.1-5.2c-.2-.8-.7-1-1.2-1z" fill="#F7B600"/></svg>
+                )},
+                { name: "Mastercard", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#252525"/><circle cx="19" cy="16" r="8" fill="#EB001B"/><circle cx="29" cy="16" r="8" fill="#F79E1B"/><path d="M24 9.8a8 8 0 0 1 0 12.4 8 8 0 0 1 0-12.4z" fill="#FF5F00"/></svg>
+                )},
+                { name: "Amex", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#006FCF"/><text x="24" y="18" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="bold" fontFamily="Arial">AMEX</text></svg>
+                )},
+                { name: "Discover", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#fff"/><rect x=".5" y=".5" width="47" height="31" rx="3.5" stroke="#E5E7EB"/><circle cx="28" cy="16" r="7" fill="#FF6000"/><text x="16" y="18" textAnchor="middle" fill="#333" fontSize="6" fontWeight="bold" fontFamily="Arial">DISC</text></svg>
+                )},
+                { name: "Zelle", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#6D1ED4"/><text x="24" y="19" textAnchor="middle" fill="#fff" fontSize="11" fontWeight="bold" fontFamily="Arial">Z</text></svg>
+                )},
+                { name: "Interac", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#FFCB05"/><text x="24" y="18" textAnchor="middle" fill="#1A1A1A" fontSize="7" fontWeight="bold" fontFamily="Arial">Interac</text></svg>
+                )},
+                { name: "Wire Transfer", icon: (
+                  <svg viewBox="0 0 48 32" className="w-full h-full"><rect width="48" height="32" rx="4" fill="#374151"/><path d="M14 22V14l10-4 10 4v8" stroke="#fff" strokeWidth="1.5" fill="none"/><rect x="17" y="14" width="3" height="8" rx=".5" fill="#fff" opacity=".7"/><rect x="22.5" y="14" width="3" height="8" rx=".5" fill="#fff" opacity=".7"/><rect x="28" y="14" width="3" height="8" rx=".5" fill="#fff" opacity=".7"/><rect x="12" y="22" width="24" height="2" rx=".5" fill="#fff" opacity=".5"/></svg>
+                )},
               ].map((pm) => (
                 <div
                   key={pm.name}
                   title={pm.name}
-                  className={`inline-flex items-center justify-center px-2.5 py-1.5 rounded-md ${pm.bg} text-white text-[10px] font-bold tracking-wide opacity-80 hover:opacity-100 hover:scale-105 transition-all duration-200 cursor-default min-w-[42px]`}
+                  className="inline-flex items-center justify-center rounded-md opacity-75 hover:opacity-100 hover:scale-110 transition-all duration-200 cursor-default w-[46px] h-[30px] overflow-hidden"
                 >
-                  {pm.letters}
+                  {pm.icon}
                 </div>
               ))}
             </div>
