@@ -5,7 +5,7 @@ import { Plus, Edit, Trash2, Users as UsersIcon, Shield } from "lucide-react";
 import Swal from "sweetalert2";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
 
-type Profile = { id: string; user_id: string; name: string; mobile: string | null; profile_picture: string | null; gender: string | null; created_at: string };
+type Profile = { id: string; user_id: string; name: string; email: string | null; mobile: string | null; profile_picture: string | null; gender: string | null; created_at: string };
 type UserRole = { user_id: string; role: string };
 
 export default function UsersPage() {
@@ -54,7 +54,7 @@ export default function UsersPage() {
       const { data: signupData, error: signupError } = await supabase.auth.signUp({ email: formEmail.trim(), password: formPassword, options: { data: { name: formName.trim() } } });
       if (signupError) { setSaving(false); return Swal.fire("Error", signupError.message, "error"); }
       if (signupData.user) {
-        await supabase.from("profiles").update({ name: formName.trim(), mobile: formMobile || null, gender: formGender || null }).eq("user_id", signupData.user.id);
+        await supabase.from("profiles").update({ name: formName.trim(), mobile: formMobile || null, gender: formGender || null, email: formEmail.trim() } as any).eq("user_id", signupData.user.id);
         await supabase.from("user_roles").insert({ user_id: signupData.user.id, role: formRole as any });
       }
     }
@@ -80,9 +80,12 @@ export default function UsersPage() {
     { key: "name", label: "Name", render: (p) => (
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">{p.name?.charAt(0).toUpperCase() || "?"}</div>
-        <span className="font-semibold text-foreground">{p.name || "Unnamed"}</span>
+        <div>
+          <span className="font-semibold text-foreground block">{p.name || "Unnamed"}</span>
+          {p.email && <span className="text-xs text-muted-foreground">{p.email}</span>}
+        </div>
       </div>
-    ), searchable: (p) => p.name },
+    ), searchable: (p) => `${p.name} ${p.email ?? ""}` },
     { key: "mobile", label: "Mobile", hidden: "md", render: (p) => <span className="text-muted-foreground">{p.mobile ?? "—"}</span>, searchable: (p) => p.mobile ?? "" },
     { key: "gender", label: "Gender", hidden: "md", render: (p) => <span className="text-muted-foreground capitalize">{p.gender ?? "—"}</span> },
     { key: "role", label: "Role", render: (p) => (

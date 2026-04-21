@@ -8,6 +8,7 @@ export default function CustomerProfile() {
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [gender, setGender] = useState("");
+  const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [changingPw, setChangingPw] = useState(false);
@@ -15,7 +16,7 @@ export default function CustomerProfile() {
   useEffect(() => {
     if (!user) return;
     supabase.from("profiles").select("*").eq("user_id", user.id).single().then(({ data }) => {
-      if (data) { setName(data.name); setMobile(data.mobile || ""); setGender(data.gender || ""); }
+      if (data) { setName(data.name); setMobile(data.mobile || ""); setGender(data.gender || ""); setEmail((data as any).email || user?.email || ""); }
     });
   }, [user]);
 
@@ -43,7 +44,7 @@ export default function CustomerProfile() {
       <div className="bg-card border border-border rounded-2xl p-6 space-y-4 mb-6">
         <div>
           <label className="text-sm font-semibold text-foreground/80 mb-1.5 block">Email</label>
-          <input type="email" value={user?.email || ""} disabled className="form-input bg-muted text-muted-foreground cursor-not-allowed" />
+          <input type="email" value={email} disabled className="form-input bg-muted text-muted-foreground cursor-not-allowed" />
         </div>
         <div>
           <label className="text-sm font-semibold text-foreground/80 mb-1.5 block">Full Name</label>
