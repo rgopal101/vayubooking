@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useSettings } from "@/hooks/useSettings";
+import { useCurrency } from "@/components/CurrencySelector";
 
 interface Flight {
   id: string;
@@ -142,6 +143,8 @@ export default function FlightResults() {
   const [airlinesFilter, setAirlinesFilter] = useState<string[]>([]);
   const [departureTimeFilter, setDepartureTimeFilter] = useState<string[]>([]);
 
+  const { formatPrice: currencyFormatPrice, selected: selectedCurrency } = useCurrency();
+
   const updatePriceBounds = useCallback((flightData: Flight[]) => {
     if (flightData.length > 0) {
       const prices = flightData.map(f => f.price);
@@ -273,7 +276,7 @@ export default function FlightResults() {
     setter(arr.includes(val) ? arr.filter(v => v !== val) : [...arr, val]);
   };
 
-  const formatPrice = (price: number) => `$${price.toLocaleString("en-US")}`;
+  const formatPrice = (price: number) => currencyFormatPrice(price);
 
   // Quick stats for sort buttons
   const cheapestPrice = useMemo(() => {
@@ -335,7 +338,7 @@ export default function FlightResults() {
               </button>
               {([
                 { key: "best" as SortOption, label: "Best", sub: null },
-                { key: "price" as SortOption, label: "Cheapest", sub: cheapestPrice ? `$${cheapestPrice}` : null },
+                { key: "price" as SortOption, label: "Cheapest", sub: cheapestPrice ? formatPrice(cheapestPrice) : null },
                 { key: "duration" as SortOption, label: "Fastest", sub: fastestDuration },
                 { key: "departure" as SortOption, label: "Earliest", sub: null },
               ]).map(opt => (
@@ -527,7 +530,7 @@ export default function FlightResults() {
               ) : (
                 <div className="space-y-3">
                   {sortedFlights.map((flight, idx) => (
-                    <FlightCard key={flight.id} flight={flight} searchData={searchData} index={idx} phone={settings.contact_phone || ""} />
+                    <FlightCard key={flight.id} flight={flight} searchData={searchData} index={idx} phone={settings.contact_phone || ""} formatPrice={currencyFormatPrice} />
                   ))}
 
                   {/* Premium Support Bar */}
@@ -569,7 +572,7 @@ export default function FlightResults() {
   );
 }
 
-function FlightCard({ flight, searchData, index, phone }: { flight: Flight; searchData: SearchData; index: number; phone: string }) {
+function FlightCard({ flight, searchData, index, phone, formatPrice }: { flight: Flight; searchData: SearchData; index: number; phone: string; formatPrice: (n: number) => string }) {
   const [expanded, setExpanded] = useState(false);
   const color = getAirlineColor(flight.airline_code);
 
@@ -660,7 +663,7 @@ function FlightCard({ flight, searchData, index, phone }: { flight: Flight; sear
           {/* Price + CTA */}
           <div className="flex items-center justify-between md:flex-col md:items-end gap-2 md:w-[180px] flex-shrink-0">
             <div className="text-right">
-                <p className="text-2xl font-display font-bold text-primary">${flight.price.toLocaleString("en-US")}</p>
+                <p className="text-2xl font-display font-bold text-primary">{formatPrice(flight.price)}</p>
                 <p className="text-xs text-muted-foreground">per person</p>
               </div>
             <div className="flex flex-col gap-1.5">
