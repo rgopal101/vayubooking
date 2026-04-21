@@ -151,7 +151,15 @@ const trustStats = [
 
 export default function Home() {
   const isMobile = useIsMobile();
+  const [isTablet, setIsTablet] = useState(false);
   const { settings } = useSettings();
+
+  useEffect(() => {
+    const check = () => setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1024);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
 
   const mobileSliderProps = {
     modules: [Pagination, Autoplay],
@@ -269,13 +277,13 @@ export default function Home() {
                 </div>
               </div>
             );
-            return isMobile ? (
+            return (isMobile || isTablet) ? (
               <Swiper
                 modules={[Autoplay]}
                 autoplay={{ delay: 2500, disableOnInteraction: false }}
                 spaceBetween={12}
-                slidesPerView={1}
-                centeredSlides
+                slidesPerView={isMobile ? 1 : 3}
+                centeredSlides={isMobile}
                 loop
               >
                 {badges.map((b) => (
