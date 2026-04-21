@@ -515,3 +515,20 @@
   outline: none !important;
   box-shadow: none !important;
 }
+
+/* Trust Badges Swiper Navigation Arrows */
+.trust-badges-swiper .swiper-button-prev,
+.trust-badges-swiper .swiper-button-next {
+  width: 28px;
+  height: 28px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.trust-badges-swiper .swiper-button-prev::after,
+.trust-badges-swiper .swiper-button-next::after {
+  font-size: 12px;
+  font-weight: 700;
+  color: hsl(var(--foreground));
+}
