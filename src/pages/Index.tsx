@@ -272,8 +272,8 @@ export default function Home() {
                 modules={[Autoplay]}
                 autoplay={{ delay: 2500, disableOnInteraction: false }}
                 spaceBetween={12}
-                slidesPerView={2.2}
-                centeredSlides={false}
+                slidesPerView={1}
+                centeredSlides
                 loop
               >
                 {badges.map((b) => (
