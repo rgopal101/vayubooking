@@ -151,10 +151,10 @@ const trustStats = [
 
 export default function Home() {
   const isMobile = useIsMobile();
-  const [isTablet, setIsTablet] = React.useState(false);
+  const [isTablet, setIsTablet] = useState(false);
   const { settings } = useSettings();
 
-  React.useEffect(() => {
+  useEffect(() => {
     const check = () => setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1024);
     check();
     window.addEventListener("resize", check);
