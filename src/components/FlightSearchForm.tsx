@@ -6,6 +6,7 @@ import FlatpickrInput from "@/components/FlatpickrInput";
 import AirportAutocomplete, { type Airport } from "@/components/AirportAutocomplete";
 import PhoneInput from "@/components/PhoneInput";
 import Swal from "sweetalert2";
+import CurrencySelector from "@/components/CurrencySelector";
 
 const CABIN_OPTIONS = [
   { value: "Economy", label: "Economy", desc: "Budget friendly" },
@@ -314,6 +315,7 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
               </button>
             </div>
             <CabinClassDropdown value={cabinClass} onChange={setCabinClass} />
+            <CurrencySelector />
           </div>
 
           {tripType === "multi-city" ? (
