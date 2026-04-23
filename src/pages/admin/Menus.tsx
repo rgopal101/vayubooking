@@ -18,7 +18,7 @@ type CategoryOption = { id: string; name: string; slug: string };
 export default function Menus() {
   const { role } = useRole();
   const canDelete = role === "admin";
-  const canEdit = role === "admin" || role === "editor";
+  const canEdit = role === "admin" || role === "editor" || role === "author";
 
   const [menus, setMenus] = useState<MenuRow[]>([]);
   const [items, setItems] = useState<MenuItemRow[]>([]);
@@ -171,32 +171,6 @@ export default function Menus() {
   const topItems = items.filter(i => !i.parent_id).sort((a, b) => a.sort_order - b.sort_order);
   const childrenOf = (parentId: string) => items.filter(i => i.parent_id === parentId).sort((a, b) => a.sort_order - b.sort_order);
   const sel = menus.find(m => m.id === selectedMenu);
-
-  // Read-only for authors
-  if (role === "author") {
-    return (
-      <div>
-        <h1 className="font-display text-2xl font-bold text-foreground mb-6">Menus</h1>
-        <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground">
-          <MenuIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="font-medium">View Only</p>
-          <p className="text-sm mt-1">You can view menus but cannot edit them.</p>
-        </div>
-        {menus.length > 0 && (
-          <div className="mt-6 space-y-4">
-            {menus.map(m => {
-              const mItems = items.filter(i => i.menu_id === m.id);
-              return (
-                <div key={m.id} className="bg-card border border-border rounded-2xl p-4">
-                  <p className="text-sm font-semibold text-foreground">{m.name} {m.location && <span className="text-[10px] text-muted-foreground uppercase ml-2">({m.location})</span>}</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  }
 
   return (
     <div>
