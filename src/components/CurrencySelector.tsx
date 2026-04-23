@@ -12,7 +12,7 @@ const ALLOWED_CURRENCIES: Record<string, string> = {
 
 export function useCurrency() {
   const [currencies, setCurrencies] = useState<Currency[]>([]);
-  const [selected, setSelected] = useState<string>(localStorage.getItem("vb_currency") || "INR");
+  const [selected, setSelected] = useState<string>(localStorage.getItem("vb_currency") || "USD");
   const [usdRate, setUsdRate] = useState<number>(83.5);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function useCurrency() {
     window.dispatchEvent(new CustomEvent("currency-change", { detail: code }));
   };
 
-  const current = currencies.find(c => c.currency_code === selected) || { currency_code: "INR", symbol: "₹", rate_to_inr: 1, currency_name: "Indian Rupee" };
+  const current = currencies.find(c => c.currency_code === selected) || { currency_code: "USD", symbol: "$", rate_to_inr: 83.5, currency_name: "US Dollar" };
 
   const convert = (amountInINR: number) => {
     // Flight prices come in USD from AI. Convert: USD amount → INR → target currency
