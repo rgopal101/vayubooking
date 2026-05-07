@@ -7,18 +7,17 @@ type FooterLink = {
   id: string;
   title: string;
   url: string;
-  column_group: number | null;
   sort_order: number;
 };
 
 interface Props {
-  section?: string;
+  location?: string;
   heading?: string;
   columns?: number;
 }
 
 export default function PopularFlightLinks({
-  section = "popular_flights",
+  location = "footer_important",
   heading = "Popular Flight Links",
   columns = 3,
 }: Props) {
@@ -26,17 +25,32 @@ export default function PopularFlightLinks({
 
   useEffect(() => {
     let mounted = true;
-    supabase
-      .from("footer_links")
-      .select("id, title, url, column_group, sort_order")
-      .eq("section", section)
-      .eq("status", "active")
-      .order("sort_order")
-      .then(({ data }) => {
-        if (mounted && data) setLinks(data as FooterLink[]);
-      });
+    (async () => {
+      const { data: menu } = await supabase
+        .from("menus")
+        .select("id")
+        .eq("location", location)
+        .maybeSingle();
+      if (!menu) return;
+      const { data } = await supabase
+        .from("menu_items")
+        .select("id, label, url, sort_order")
+        .eq("menu_id", menu.id)
+        .is("parent_id", null)
+        .order("sort_order");
+      if (mounted && data) {
+        setLinks(
+          data.map((d: any) => ({
+            id: d.id,
+            title: d.label,
+            url: d.url,
+            sort_order: d.sort_order,
+          }))
+        );
+      }
+    })();
     return () => { mounted = false; };
-  }, [section]);
+  }, [location]);
 
   if (links.length === 0) return null;
 
