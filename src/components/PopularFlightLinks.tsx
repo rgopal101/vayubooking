@@ -40,8 +40,29 @@ export default function PopularFlightLinks({
 
   if (links.length === 0) return null;
 
-  // Distribute links into columns (preserves sort order, fills column-by-column row-wise on desktop using CSS grid)
   const isInternal = (u: string) => u.startsWith("/");
+  const colClass =
+    columns >= 4
+      ? "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      : columns === 3
+      ? "sm:grid-cols-2 lg:grid-cols-3"
+      : "sm:grid-cols-2";
+
+  const renderLink = (l: FooterLink) => {
+    const inner = (
+      <>
+        <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45 group-hover:translate-x-0.5 transition-transform" />
+        <span>{l.title}</span>
+      </>
+    );
+    const cls =
+      "group inline-flex items-start gap-2 text-[15px] text-primary hover:text-cta hover:underline transition-colors";
+    return isInternal(l.url) ? (
+      <Link to={l.url} className={cls}>{inner}</Link>
+    ) : (
+      <a href={l.url} rel="noopener noreferrer" className={cls}>{inner}</a>
+    );
+  };
 
   return (
     <section className="py-12 bg-muted">
@@ -52,63 +73,9 @@ export default function PopularFlightLinks({
               {heading}
             </h2>
           )}
-          <ul
-            className={`grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3`}
-            style={{ gridTemplateColumns: `repeat(1, minmax(0,1fr))` }}
-          >
-            {/* responsive override via tailwind below */}
-          </ul>
-          <ul
-            className={`hidden grid-cols-1 sm:grid sm:grid-cols-2 ${
-              columns >= 3 ? "lg:grid-cols-3" : ""
-            } ${columns >= 4 ? "xl:grid-cols-4" : ""} gap-x-8 gap-y-3`}
-          >
+          <ul className={`grid grid-cols-1 ${colClass} gap-x-8 gap-y-3`}>
             {links.map(l => (
-              <li key={l.id}>
-                {isInternal(l.url) ? (
-                  <Link
-                    to={l.url}
-                    className="group inline-flex items-start gap-2 text-[15px] text-primary hover:text-cta hover:underline transition-colors"
-                  >
-                    <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45 group-hover:translate-x-0.5 transition-transform" />
-                    <span>{l.title}</span>
-                  </Link>
-                ) : (
-                  <a
-                    href={l.url}
-                    rel="noopener noreferrer"
-                    className="group inline-flex items-start gap-2 text-[15px] text-primary hover:text-cta hover:underline transition-colors"
-                  >
-                    <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45 group-hover:translate-x-0.5 transition-transform" />
-                    <span>{l.title}</span>
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-          {/* Mobile fallback (single column) */}
-          <ul className="grid sm:hidden grid-cols-1 gap-y-3">
-            {links.map(l => (
-              <li key={l.id}>
-                {isInternal(l.url) ? (
-                  <Link
-                    to={l.url}
-                    className="group inline-flex items-start gap-2 text-[15px] text-primary hover:text-cta hover:underline transition-colors"
-                  >
-                    <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45" />
-                    <span>{l.title}</span>
-                  </Link>
-                ) : (
-                  <a
-                    href={l.url}
-                    rel="noopener noreferrer"
-                    className="group inline-flex items-start gap-2 text-[15px] text-primary hover:text-cta hover:underline transition-colors"
-                  >
-                    <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45" />
-                    <span>{l.title}</span>
-                  </a>
-                )}
-              </li>
+              <li key={l.id}>{renderLink(l)}</li>
             ))}
           </ul>
         </div>
