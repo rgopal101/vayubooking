@@ -14,12 +14,9 @@ export default function VerifySignature() {
   useEffect(() => {
     if (!ref) { setStatus("not_found"); return; }
     (async () => {
-      const { data } = await supabase
-        .from("signature_forms")
-        .select("*")
-        .eq("reference_number", ref)
-        .maybeSingle();
-      if (data) { setRecord(data); setStatus("found"); }
+      const { data } = await supabase.rpc("verify_signature_by_reference" as any, { _ref: ref });
+      const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      if (row) { setRecord(row); setStatus("found"); }
       else setStatus("not_found");
     })();
   }, [ref]);
