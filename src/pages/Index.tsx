@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, lazy, Suspense, useMemo } from "react";
 import Layout from "@/components/Layout";
 import FlightSearchForm from "@/components/FlightSearchForm";
 import HeroSlider from "@/components/HeroSlider";
-import PopularFlightLinks from "@/components/PopularFlightLinks";
 import { Link } from "react-router-dom";
 import {
   Star,
@@ -610,8 +609,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-      {/* ═══════════════ POPULAR FLIGHT LINKS (just before footer) ═══════════════ */}
-      <PopularFlightLinks />
     </Layout>
   );
 }
