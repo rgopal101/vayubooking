@@ -415,6 +415,48 @@ export type Database = {
         }
         Relationships: []
       }
+      footer_links: {
+        Row: {
+          column_group: number | null
+          created_at: string
+          id: string
+          section: string
+          sort_order: number
+          source_id: string | null
+          status: string
+          title: string
+          type: string
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          column_group?: number | null
+          created_at?: string
+          id?: string
+          section?: string
+          sort_order?: number
+          source_id?: string | null
+          status?: string
+          title: string
+          type?: string
+          updated_at?: string
+          url?: string
+        }
+        Update: {
+          column_group?: number | null
+          created_at?: string
+          id?: string
+          section?: string
+          sort_order?: number
+          source_id?: string | null
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: []
+      }
       loyalty_rules: {
         Row: {
           action_type: string
