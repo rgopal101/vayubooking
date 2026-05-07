@@ -580,6 +580,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ═══════════════ POPULAR FLIGHT LINKS ═══════════════ */}
+      <PopularFlightLinks />
+
       {/* ═══════════════ CTA BANNER ═══════════════ */}
       <section className="py-16 bg-brand-gradient relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
