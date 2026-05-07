@@ -17,7 +17,7 @@ interface Props {
 }
 
 export default function PopularFlightLinks({
-  location = "footer_important",
+  location = "footer_flight",
   heading = "Popular Flight Links",
   columns = 3,
 }: Props) {
