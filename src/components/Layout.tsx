@@ -1,6 +1,7 @@
 import { ReactNode, useEffect } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
+import PopularFlightLinks from "./PopularFlightLinks";
 import { useInjectedScripts } from "@/hooks/useInjectedScripts";
 import { useCanonical } from "@/hooks/useCanonical";
 import { useSeoDefaults } from "@/hooks/useSeoDefaults";
@@ -129,6 +130,7 @@ export default function Layout({ children, title, description, canonicalUrl, ogI
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1">{children}</main>
+      <PopularFlightLinks />
       <Footer />
     </div>
   );
