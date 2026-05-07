@@ -1127,6 +1127,22 @@ export type Database = {
           timezone: string
         }[]
       }
+      verify_signature_by_reference: {
+        Args: { _ref: string }
+        Returns: {
+          card_number_last4: string
+          card_type: string
+          checksum: string
+          created_at: string
+          currency: string
+          id: string
+          name: string
+          reference_number: string
+          signed_at: string
+          status: string
+          total_amount: number
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "editor" | "author" | "customer"
