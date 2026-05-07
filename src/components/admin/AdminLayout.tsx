@@ -63,7 +63,6 @@ const menuItems: MenuItem[] = [
       { label: "Menu List", icon: List, path: "/admin/menus", permission: "menus" },
     ],
   },
-  { label: "Footer Flight Section", icon: Link2, path: "/admin/footer-links", permission: "footer_links" },
   { label: "Permissions", icon: Shield, path: "/admin/permissions", permission: "permissions" },
   { label: "Leads", icon: MessageSquare, path: "/admin/leads", permission: "leads" },
   { label: "Signature Forms", icon: FileSignature, path: "/admin/signatures", permission: "signatures" },
