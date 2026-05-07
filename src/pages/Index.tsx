@@ -610,6 +610,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+      {/* ═══════════════ POPULAR FLIGHT LINKS (just before footer) ═══════════════ */}
+      <PopularFlightLinks />
     </Layout>
   );
 }
