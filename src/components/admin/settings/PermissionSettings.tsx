@@ -40,6 +40,7 @@ const MODULES: ModuleItem[] = [
     ],
   },
   { key: "menus", label: "Manage Menu" },
+  { key: "footer_links", label: "Footer Flight Section" },
   { key: "permissions", label: "Permissions" },
   { key: "leads", label: "Leads" },
   { key: "signatures", label: "Signature Forms" },

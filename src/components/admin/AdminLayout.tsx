@@ -6,6 +6,7 @@ import {
   LayoutDashboard, FileText, PenLine, Menu as MenuIcon, Users,
   FileSignature, MessageSquare, Settings, LogOut, ChevronLeft, ChevronRight, PanelLeft,
   ChevronDown, List, PlusCircle, Tag, Gift, MessageCircle, Shield, UserCircle, Database, HardDrive, Star
+  , Link2
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -62,6 +63,7 @@ const menuItems: MenuItem[] = [
       { label: "Menu List", icon: List, path: "/admin/menus", permission: "menus" },
     ],
   },
+  { label: "Footer Flight Section", icon: Link2, path: "/admin/footer-links", permission: "footer_links" },
   { label: "Permissions", icon: Shield, path: "/admin/permissions", permission: "permissions" },
   { label: "Leads", icon: MessageSquare, path: "/admin/leads", permission: "leads" },
   { label: "Signature Forms", icon: FileSignature, path: "/admin/signatures", permission: "signatures" },

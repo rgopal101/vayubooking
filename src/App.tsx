@@ -73,6 +73,7 @@ import AdminBookings from "./pages/admin/AdminBookings";
 import AdminReferrals from "./pages/admin/AdminReferrals";
 import AdminLoyalty from "./pages/admin/AdminLoyalty";
 import AdminCurrencyRates from "./pages/admin/AdminCurrencyRates";
+import AdminFooterLinks from "./pages/admin/FooterLinks";
 
 const queryClient = new QueryClient();
 
@@ -146,6 +147,7 @@ const App = () => (
               <Route path="referrals" element={<AdminReferrals />} />
               <Route path="loyalty" element={<AdminLoyalty />} />
               <Route path="currency-rates" element={<AdminCurrencyRates />} />
+              <Route path="footer-links" element={<AdminFooterLinks />} />
             </Route>
             <Route path="/verify/:ref" element={<VerifySignature />} />
             <Route path="/blog" element={<BlogPage />} />
