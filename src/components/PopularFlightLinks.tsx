@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plane } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getIcon } from "@/lib/icons";
 
 type FooterLink = {
   id: string;
   title: string;
   url: string;
   sort_order: number;
+  icon: string | null;
 };
 
 interface Props {
@@ -34,7 +36,7 @@ export default function PopularFlightLinks({
       if (!menu) return;
       const { data } = await supabase
         .from("menu_items")
-        .select("id, label, url, sort_order")
+        .select("id, label, url, sort_order, icon")
         .eq("menu_id", menu.id)
         .is("parent_id", null)
         .order("sort_order");
@@ -45,6 +47,7 @@ export default function PopularFlightLinks({
             title: d.label,
             url: d.url,
             sort_order: d.sort_order,
+            icon: d.icon ?? null,
           }))
         );
       }
@@ -63,9 +66,14 @@ export default function PopularFlightLinks({
       : "sm:grid-cols-2";
 
   const renderLink = (l: FooterLink) => {
+    const CustomIcon = getIcon(l.icon);
     const inner = (
       <>
-        <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45 group-hover:translate-x-0.5 transition-transform" />
+        {CustomIcon ? (
+          <CustomIcon className="w-4 h-4 mt-1 shrink-0 text-emerald-500 group-hover:translate-x-0.5 transition-transform" />
+        ) : (
+          <Plane className="w-4 h-4 mt-1 shrink-0 text-emerald-500 -rotate-45 group-hover:translate-x-0.5 transition-transform" />
+        )}
         <span>{l.title}</span>
       </>
     );
