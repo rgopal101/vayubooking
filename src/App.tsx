@@ -95,7 +95,7 @@ const App = () => (
             <Route path="/visa" element={<VisaPage />} />
             <Route path="/hotels" element={<HotelsPage />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="/about" element={<AboutPage />} />   
+            <Route path="/about" element={<Navigate to="/about-us" replace />} />
             <Route path="/signature" element={<SignatureFormPage />} />
             <Route path="/signature/success" element={<SignatureSuccess />} />
 
