@@ -314,7 +314,6 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
                 Multi-City
               </button>
             </div>
-            <CabinClassDropdown value={cabinClass} onChange={setCabinClass} />
             <CurrencySelector />
           </div>
 
