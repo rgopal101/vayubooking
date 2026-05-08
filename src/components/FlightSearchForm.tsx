@@ -497,6 +497,28 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
                         </div>
                       </div>
                     ))}
+                    <div className="pt-3 mt-1 border-t border-border">
+                      <p className="text-sm font-medium text-foreground mb-2">Flight Class</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {CABIN_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setCabinClass(opt.value)}
+                            className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs font-medium transition-all text-left ${
+                              cabinClass === opt.value
+                                ? "border-primary bg-primary/5 text-primary"
+                                : "border-border text-foreground hover:border-primary/50 hover:bg-muted/40"
+                            }`}
+                          >
+                            <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${cabinClass === opt.value ? "border-primary" : "border-muted-foreground/40"}`}>
+                              {cabinClass === opt.value && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
+                            </span>
+                            <span className="truncate">{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <button type="button" onClick={() => setShowPassengers(false)} className="mt-3 w-full py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium">Done</button>
                   </div>
                 )}
@@ -525,6 +547,28 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
                       </div>
                     </div>
                   ))}
+                  <div className="pt-3 mt-1 border-t border-border">
+                    <p className="text-sm font-medium text-foreground mb-2">Flight Class</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {CABIN_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setCabinClass(opt.value)}
+                          className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs font-medium transition-all text-left ${
+                            cabinClass === opt.value
+                              ? "border-primary bg-primary/5 text-primary"
+                              : "border-border text-foreground hover:border-primary/50 hover:bg-muted/40"
+                          }`}
+                        >
+                          <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${cabinClass === opt.value ? "border-primary" : "border-muted-foreground/40"}`}>
+                            {cabinClass === opt.value && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
+                          </span>
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <button type="button" onClick={() => setShowPassengers(false)} className="mt-3 w-full py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium">Done</button>
                 </div>
               </div>
