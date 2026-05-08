@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, ArrowLeftRight, Users, ChevronDown, Plane, Hotel, User, Mail, Phone, Armchair } from "lucide-react";
+import { Search, ArrowLeftRight, Users, ChevronDown, Plane, Hotel, User, Mail, Phone } from "lucide-react";
 import { useEnquirySubmit } from "@/hooks/useEnquiry";
 import FlatpickrInput from "@/components/FlatpickrInput";
 import AirportAutocomplete, { type Airport } from "@/components/AirportAutocomplete";
@@ -17,48 +17,6 @@ const CABIN_OPTIONS = [
 
 interface FlightSearchFormProps {
   compact?: boolean;
-}
-
-function CabinClassDropdown({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-card hover:border-primary/50 transition-all text-sm font-medium text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
-      >
-        <Armchair className="w-4 h-4 text-primary" />
-        <span>{value}</span>
-        <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl shadow-xl z-[70] w-[220px] py-1 animate-fade-in">
-          {CABIN_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => { onChange(opt.value); setOpen(false); }}
-              className={`w-full text-left px-4 py-2.5 hover:bg-muted/60 transition-colors ${value === opt.value ? "bg-primary/5" : ""}`}
-            >
-              <p className={`text-sm font-medium ${value === opt.value ? "text-primary" : "text-foreground"}`}>{opt.label}</p>
-              <p className="text-xs text-muted-foreground">{opt.desc}</p>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function FlightSearchForm({ compact = false }: FlightSearchFormProps) {
