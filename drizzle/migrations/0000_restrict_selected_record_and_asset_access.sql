@@ -1,0 +1,22 @@
+ALTER POLICY "Authenticated can view profiles" ON public.profiles USING (user_id = (select auth.uid()) OR (select public.has_role((select auth.uid()), 'admin')));
+ALTER POLICY "Authenticated can view role permissions" ON public.role_permissions USING ((select public.has_role((select auth.uid()), 'admin')) OR role IN (SELECT ur.role::text FROM public.user_roles ur WHERE ur.user_id = (select auth.uid())));
+
+-- Existing staff management policies already grant draft reads; remove the unconditional read paths.
+DROP POLICY "Auth users can view blogs" ON public.blogs;
+DROP POLICY "Auth users can view pages" ON public.pages;
+
+ALTER POLICY "Authenticated users can view enquiries" ON public.enquiries USING ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (select public.has_role((select auth.uid()), 'author')));
+ALTER POLICY "Authenticated users can update enquiries" ON public.enquiries USING ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (select public.has_role((select auth.uid()), 'author'))) WITH CHECK ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (select public.has_role((select auth.uid()), 'author')));
+ALTER POLICY "Authenticated users can delete enquiries" ON public.enquiries USING ((select public.has_role((select auth.uid()), 'admin')));
+ALTER POLICY "Anyone can submit enquiries" ON public.enquiries TO anon, authenticated WITH CHECK (status = 'new' AND length(btrim(name)) BETWEEN 1 AND 200 AND length(btrim(email)) BETWEEN 3 AND 320);
+
+-- Contact fields are private; this app's homepage does not query this table.
+DROP POLICY "Public can view testimonials" ON public.testimonials;
+ALTER POLICY "Admins/editors can manage testimonials" ON public.testimonials TO authenticated USING ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor'))) WITH CHECK ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')));
+
+-- Public SELECT policies remain untouched. Authors manage their own files; editors and admins manage shared CMS files.
+ALTER POLICY "Auth users can manage page assets" ON storage.objects TO authenticated USING (bucket_id = 'page-assets' AND ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (owner_id = (select auth.uid()::text) AND (select public.has_role((select auth.uid()), 'author'))))) WITH CHECK (bucket_id = 'page-assets' AND ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (owner_id = (select auth.uid()::text) AND (select public.has_role((select auth.uid()), 'author')))));
+ALTER POLICY "Authenticated users can update page images" ON storage.objects TO authenticated USING (bucket_id = 'page-images' AND ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (owner_id = (select auth.uid()::text) AND (select public.has_role((select auth.uid()), 'author'))))) WITH CHECK (bucket_id = 'page-images' AND ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (owner_id = (select auth.uid()::text) AND (select public.has_role((select auth.uid()), 'author')))));
+ALTER POLICY "Authenticated users can delete page images" ON storage.objects TO authenticated USING (bucket_id = 'page-images' AND ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'editor')) OR (owner_id = (select auth.uid()::text) AND (select public.has_role((select auth.uid()), 'author')))));
+ALTER POLICY "Admins can update site assets" ON storage.objects TO authenticated USING (bucket_id = 'site-assets' AND (select public.has_role((select auth.uid()), 'admin'))) WITH CHECK (bucket_id = 'site-assets' AND (select public.has_role((select auth.uid()), 'admin')));
+ALTER POLICY "Admins can delete site assets" ON storage.objects TO authenticated USING (bucket_id = 'site-assets' AND (select public.has_role((select auth.uid()), 'admin')));
