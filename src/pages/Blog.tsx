@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useSearchParams, useParams, Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import Layout from "@/components/Layout";
+import Seo from "@/components/Seo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,8 +9,9 @@ import {
   Calendar, ArrowRight, Search, Clock, ChevronLeft, ChevronRight,
   FileX, Flame, BookOpen, User,
 } from "lucide-react";
-import { format } from "date-fns";
+import { format,isValid } from "date-fns";
 import { stripHtml } from "@/lib/htmlUtils";
+import { blog_categories,blogs as blog_Api } from "@/api/Index";
 
 const PAGE_SIZE = 9;
 
@@ -34,82 +34,136 @@ export default function BlogPage() {
   const { categorySlug } = useParams<{ categorySlug?: string }>();
   const queryCat = categorySlug || "";
 
-  const [allBlogs, setAllBlogs] = useState<Blog[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [totalBlogs, setTotalBlogs] = useState(0);
   const [recentPosts, setRecentPosts] = useState<RecentPost[]>([]);
   const [featuredPost, setFeaturedPost] = useState<Blog | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [blogs, setBlogs] = useState<Blog[]>([]);
+const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  total: 0,
+  limit: 9,
+});
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setPage(1);
+const formatDate = (dateString?: string | null) => {
+  if (!dateString) return "";
 
-      const [catRes, blogRes, allBlogsRes, recentRes] = await Promise.all([
-        supabase.from("blog_categories").select("id,name,slug").order("name"),
-        supabase
-          .from("blogs")
-          .select("id,title,slug,featured_image,short_description,created_at,category_id,added_by,is_featured")
-          .in("status", ["published", "active"])
-          .order("created_at", { ascending: false }),
-        supabase.from("blogs").select("id,category_id").in("status", ["published", "active"]),
-        supabase
-          .from("blogs")
-          .select("id,title,slug,featured_image,created_at")
-          .in("status", ["published", "active"])
-          .order("created_at", { ascending: false })
-          .limit(5),
-      ]);
+  const date = new Date(dateString);
 
+  if (!isValid(date)) return "";
+
+  return format(date, "MMM dd, yyyy");
+};
+useEffect(() => {
+  if (page !== 1) {
+    setPage(1);
+  }
+}, [queryCat]);
+
+useEffect(() => {
+   let cancelled = false;
+  const fetchData = async () => {
+    setLoading(true);
+
+    try {
+      // Categories first
+      const catRes = await fetch(
+        `${blog_categories}?orderBy=name&order=asc`
+      ).then((r) => r.json());
       const cats = catRes.data ?? [];
-      const blogs = blogRes.data ?? [];
-      const all = allBlogsRes.data ?? [];
 
-      setCategories(
-        cats.map((c) => ({
-          ...c,
-          count: all.filter((b) => b.category_id === c.id).length,
-        }))
+      const activeCategory = cats.find(
+        (c: any) => c.slug === queryCat
       );
 
-      // Filter by category if query param exists
-      let activeCatId: string | null = null;
-      if (queryCat) {
-        const found = cats.find((c) => c.slug === queryCat);
-        if (found) activeCatId = found.id;
-      }
+      const activeCatId = activeCategory?.id || "";
 
-      const filtered = activeCatId
-        ? blogs.filter((b) => b.category_id === activeCatId)
-        : blogs;
+      const [blogRes, recentRes] = await Promise.all([
+        // Paginated blogs for display
+        fetch(
+          `${blog_Api}?page=${page}&limit=${PAGE_SIZE}&status=published,active&order=created_at.desc&short_description=false&long_description=false${
+            activeCatId ? `&category_id=${activeCatId}` : ""
+          }`
+        ).then((r) => r.json()),
 
-      setAllBlogs(filtered);
+    
+
+        // Recent posts
+        fetch(
+          `${blog_Api}?fields=id,title,slug,featured_image,created_at&status=published,active&order=created_at.desc&limit=5&page=1`
+        ).then((r) => r.json()),
+      ]);
+  if (cancelled) return;
+      const blogs = blogRes.data ?? [];
+      setTotalBlogs(blogRes.counts?.totalBlogs || 0);
+
+const categoryMap = {};
+
+blogRes.counts?.categories?.forEach((item) => {
+  categoryMap[item.category_id] = Number(item.count);
+});
+
+setCategories(
+  cats.map((c) => ({
+    ...c,
+    count: categoryMap[c.id] || 0,
+  }))
+);
+      setBlogs(blogs);
+console.log(blogs,"blogs")
+console.log(recentRes,"recentRes");
+
+
+      // Pagination
+      setPagination(
+        blogRes.pagination || {
+          currentPage: 1,
+          totalPages: 1,
+          total: blogs.length,
+          limit: PAGE_SIZE,
+        }
+      );
+
+      // Recent posts
       setRecentPosts(recentRes.data ?? []);
 
       // Featured post
-      const feat = blogs.find((b) => b.is_featured) || blogs[0] || null;
+      const feat =
+        blogs.find((b: any) => b.is_featured) ||
+        blogs[0] ||
+        null;
+
       setFeaturedPost(feat);
+    } catch (err) {
+      console.error(err);
+    } finally {
+     if (!cancelled) {
+        setLoading(false);
+      }
+    }
+  };
 
-      setLoading(false);
-    };
-    fetchData();
-  }, [queryCat]);
+  fetchData();
+   return () => {
+    cancelled = true;
+  };
+}, [page, queryCat]);
 
-  // Client-side search
-  const searched = useMemo(() => {
-    if (!search.trim()) return allBlogs;
-    const q = search.toLowerCase();
-    return allBlogs.filter(
-      (b) =>
-        b.title.toLowerCase().includes(q) ||
-        (b.short_description ?? "").toLowerCase().includes(q)
-    );
-  }, [allBlogs, search]);
+const paged = useMemo(() => {
+  if (!search.trim()) return blogs;
 
-  const totalPages = Math.ceil(searched.length / PAGE_SIZE);
-  const paged = searched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const q = search.toLowerCase();
+
+  return blogs.filter(
+    (b) =>
+      b.title.toLowerCase().includes(q) ||
+      (b.short_description ?? "").toLowerCase().includes(q)
+  );
+}, [blogs, search]);
 
   const handlePageChange = useCallback(
     (p: number) => {
@@ -134,7 +188,8 @@ export default function BlogPage() {
 
   if (loading) {
     return (
-      <Layout title="Blog | Vayubooking">
+      <>
+      <Seo title="Blog | Vayubooking"/>
         {/* Hero Skeleton */}
         <div className="relative bg-gradient-to-br from-primary-dark via-primary to-secondary pt-28 pb-16">
           <div className="container-site text-center">
@@ -159,15 +214,16 @@ export default function BlogPage() {
             <Skeleton className="h-60 w-full rounded-2xl" />
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout
+    <>
+    <Seo
       title={activeCategoryName ? `${activeCategoryName} Blog | Vayubooking` : "Blog | Vayubooking"}
       description="Latest updates, insights and travel tips from Vayubooking"
-    >
+    />
       {/* ─── Hero Section ─── */}
       <section className="relative overflow-hidden bg-brand-gradient pt-28 pb-20 md:pt-32 md:pb-24">
         {/* Decorative elements */}
@@ -207,7 +263,7 @@ export default function BlogPage() {
         <div className="container-site grid grid-cols-1 lg:grid-cols-3 gap-10">
           {/* ─── Blog Grid ─── */}
           <div className="lg:col-span-2">
-            {paged.length === 0 ? (
+            {!loading && paged.length === 0 ? (
               <div className="text-center py-20">
                 <FileX className="w-16 h-16 mx-auto text-muted-foreground/30 mb-4" />
                 <h3 className="text-lg font-bold text-foreground mb-2">No posts found</h3>
@@ -250,7 +306,7 @@ export default function BlogPage() {
                             <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
                               <span className="flex items-center gap-1">
                                 <Calendar className="w-3 h-3" />
-                                {format(new Date(blog.created_at), "MMM dd, yyyy")}
+                               {formatDate(blog.created_at)}
                               </span>
                               {blog.added_by && (
                                 <span className="flex items-center gap-1">
@@ -283,40 +339,70 @@ export default function BlogPage() {
                   })}
                 </div>
 
-                {/* ─── Pagination ─── */}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 mt-12">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-xl gap-1"
-                      disabled={page <= 1}
-                      onClick={() => handlePageChange(page - 1)}
-                    >
-                      <ChevronLeft className="w-4 h-4" /> Previous
-                    </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                      <Button
-                        key={p}
-                        variant={p === page ? "default" : "outline"}
-                        size="sm"
-                        className="rounded-xl w-9 h-9 p-0"
-                        onClick={() => handlePageChange(p)}
-                      >
-                        {p}
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-xl gap-1"
-                      disabled={page >= totalPages}
-                      onClick={() => handlePageChange(page + 1)}
-                    >
-                      Next <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                )}
+            {pagination.totalPages > 1 && (
+  <div className="flex items-center justify-center gap-2 mt-12 flex-wrap">
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={pagination.currentPage === 1}
+      onClick={() => setPage(pagination.currentPage - 1)}
+    >
+      <ChevronLeft className="w-4 h-4" />
+    </Button>
+
+    
+
+    {(() => {
+      const pages: number[] = [];
+
+      let start = Math.max(1, pagination.currentPage - 2);
+      let end = Math.min(
+        pagination.totalPages,
+        pagination.currentPage + 2
+      );
+
+      if (pagination.currentPage <= 3) {
+        end = Math.min(5, pagination.totalPages);
+      }
+
+      if (pagination.currentPage >= pagination.totalPages - 2) {
+        start = Math.max(1, pagination.totalPages - 4);
+      }
+
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+
+      return pages.map((p) => (
+        <Button
+          key={p}
+          variant={
+            p === pagination.currentPage
+              ? "default"
+              : "outline"
+          }
+          size="sm"
+          className="w-9 h-9 p-0"
+          onClick={() => setPage(p)}
+        >
+          {p}
+        </Button>
+      ));
+    })()}
+
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={
+        pagination.currentPage === pagination.totalPages
+      }
+      onClick={() => setPage(pagination.currentPage + 1)}
+    >
+  
+      <ChevronRight className="w-4 h-4" />
+    </Button>
+  </div>
+)}
               </>
             )}
           </div>
@@ -361,7 +447,7 @@ export default function BlogPage() {
                       >
                         <span className="group-hover:translate-x-0.5 transition-transform">All Posts</span>
                         <span className="text-xs bg-muted text-muted-foreground rounded-full px-2 py-0.5 font-medium">
-                          {allBlogs.length}
+                         {totalBlogs}
                         </span>
                       </Link>
                     </li>
@@ -442,7 +528,7 @@ export default function BlogPage() {
                           </p>
                           <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            {format(new Date(post.created_at), "MMM dd, yyyy")}
+                           {formatDate(post.created_at)}
                           </p>
                         </div>
                       </Link>
@@ -454,6 +540,6 @@ export default function BlogPage() {
           </aside>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

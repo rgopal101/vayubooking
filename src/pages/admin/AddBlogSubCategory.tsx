@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import Swal from "sweetalert2";
+import { blog_categories, blog_subcategories } from "@/api/Index";
 
 export default function AddBlogSubCategory() {
   const navigate = useNavigate();
@@ -10,19 +10,64 @@ export default function AddBlogSubCategory() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [saving, setSaving] = useState(false);
+   useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const res = await fetch( `${blog_categories}?fields=id,name&orderBy=name`);
+        const data = await res.json();
 
-  useState(() => {
-    supabase.from("blog_categories").select("id, name").order("name").then(({ data }) => { if (data) setCategories(data); });
-  });
+        if (res.ok) {
+          setCategories(data.data || []);
+        }
+      } catch (err) {
+        console.log(err);
+      }
+    };
+
+    fetchCategories();
+  }, []);
 
   const handleSave = async () => {
     if (!name.trim()) { Swal.fire({ icon: "warning", title: "Name required" }); return; }
     if (!categoryId) { Swal.fire({ icon: "warning", title: "Category required" }); return; }
     const finalSlug = slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     setSaving(true);
-    await supabase.from("blog_sub_categories").insert({ name: name.trim(), slug: finalSlug, category_id: categoryId });
+     try {
+      const res = await fetch(blog_subcategories, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          slug: finalSlug,
+          category_id: categoryId,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to create sub category");
+      }
+
+      Swal.fire({
+        icon: "success",
+        title: "Sub Category Created",
+      });
+
+      navigate("/control/blog-sub-categories");
+
+    } catch (err) {
+      console.log(err);
+      Swal.fire({
+        icon: "error",
+        title: err.message || "Something went wrong",
+      });
+    }
+
     setSaving(false);
-    navigate("/admin/blog-sub-categories");
+    navigate("/control/blog-sub-categories");
   };
 
   return (
@@ -30,7 +75,7 @@ export default function AddBlogSubCategory() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-display text-2xl font-bold text-foreground">Add Blog Sub Category</h1>
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate("/admin/blog-sub-categories")} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
+          <button onClick={() => navigate("/control/blog-sub-categories")} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
           <button onClick={handleSave} disabled={saving} className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 uppercase tracking-wide">
             {saving ? "Saving…" : "Submit"}
           </button>

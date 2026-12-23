@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Ticket, Plus, Filter } from "lucide-react";
 import { format } from "date-fns";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
 import Swal from "sweetalert2";
+import { useAuth } from "@/contexts/AuthContext";
+import { booking, profile } from "@/api/Index";
 
 type Booking = {
-  id: string; booking_id: string; user_id: string; booking_type: string;
-  booking_date: string; travel_date: string | null; from_location: string | null;
-  to_location: string | null; passengers: number; amount: number; currency: string;
-  status: string; payment_status: string; notes: string | null;
+  id: string; booking_id: string; user_id: string; travel_type_name: string;
+  added_on: string; travel_date: string | null; origin: string | null;
+  destination: string | null; passengers: number; amount: number; sale_cur_name: string;
+  tkt_status_name: string; payment_status: string; notes: string | null;
 };
 
 export default function AdminBookings() {
+    const { user } = useAuth();
+
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+const [page, setPage] = useState(1);
+const [totalPages, setTotalPages] = useState(1);
+const [totalBookings, setTotalBookings] = useState(0);
+
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     user_email: "", booking_type: "flight", travel_date: "", from_location: "", to_location: "",
@@ -22,61 +29,165 @@ export default function AdminBookings() {
   });
   const [saving, setSaving] = useState(false);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
+  
+const fetchData = async () => {
+  setLoading(true);
 
-  const fetchData = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("bookings").select("*").order("booking_date", { ascending: false });
-    setBookings((data as any) || []);
-    const { data: profs } = await supabase.from("profiles").select("user_id, name");
+  try {
+    // ✅ Bookings
+     const bookingRes = await fetch(booking, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    // Authorization: `Bearer ${token}`,
+  },
+  body: JSON.stringify({
+    client_id: user.crm_id,
+    page,
+    limit: 10,
+    // status:
+    //   statusFilter !== "all"
+    //     ? statusFilter
+    //     : undefined,
+  }),
+});
+
+    const bookingData = await bookingRes.json();
+setTotalPages(
+  bookingData.total_pages || 1
+);
+
+setTotalBookings(
+  bookingData.total_records || 0
+);
+    // ✅ Profiles
+    const profRes = await fetch(`${profile}?select=user_id,name`);
+    const profs = await profRes.json();
+
+    // 👉 Map profiles
     const map: Record<string, string> = {};
-    (profs || []).forEach((p: any) => { map[p.user_id] = p.name; });
-    setProfiles(map);
-    setLoading(false);
-  };
+    (profs.data || profs).forEach((p: any) => {
+      map[p.user_id] = p.name;
+    });
 
-  useEffect(() => { fetchData(); }, []);
+    setBookings(bookingData.data || []);
+    setProfiles(map);
+
+  } catch (err) {
+    console.error(err);
+    Swal.fire("Error", "Failed to load bookings", "error");
+  }
+
+  setLoading(false);
+};
+
+  useEffect(() => { fetchData(); }, [page]);
 
   const generateBookingId = () => `VB${Date.now().toString(36).toUpperCase()}`;
 
-  const handleCreate = async () => {
-    if (!form.user_email || !form.amount) return Swal.fire("Error", "Email and amount are required", "error");
-    setSaving(true);
+ const handleCreate = async () => {
+  if (!form.user_email || !form.amount) {
+    return Swal.fire("Error", "Email and amount are required", "error");
+  }
 
-    // Find user by email
-    const { data: prof } = await supabase.from("profiles").select("user_id").eq("name", form.user_email).limit(1);
-    // Try to find by scanning - for now use the email to find in auth metadata via profiles
-    // Simplified: admin enters user_id directly or we look up
-    const userId = prof?.[0]?.user_id;
+  setSaving(true);
 
-    await supabase.from("bookings").insert({
-      booking_id: generateBookingId(),
-      user_id: userId || "00000000-0000-0000-0000-000000000000",
-      booking_type: form.booking_type,
-      travel_date: form.travel_date || null,
-      from_location: form.from_location || null,
-      to_location: form.to_location || null,
-      passengers: parseInt(form.passengers) || 1,
-      amount: parseFloat(form.amount) || 0,
-      currency: form.currency,
-      status: form.status,
-      payment_status: form.payment_status,
-      notes: form.notes || null,
-    } as any);
+  try {
+    // ✅ 1. FIND USER BY EMAIL
+    const userRes = await fetch(`${profile}?email=${form.user_email}`);
+    const userData = await userRes.json();
 
-    setSaving(false);
+    const userId = userData?.data?.[0]?.user_id || null;
+
+    // ✅ 2. CREATE BOOKING
+    const res = await fetch(`${booking}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        booking_id: generateBookingId(),
+        user_id: userId || "00000000-0000-0000-0000-000000000000",
+        booking_type: form.booking_type,
+        travel_date: form.travel_date || null,
+        from_location: form.from_location || null,
+        to_location: form.to_location || null,
+        passengers: parseInt(form.passengers) || 1,
+        amount: parseFloat(form.amount) || 0,
+        currency: form.currency,
+        status: form.status,
+        payment_status: form.payment_status,
+        notes: form.notes || null,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      return Swal.fire("Error", data.message || "Failed to create booking", "error");
+    }
+
+    Swal.fire("Success", "Booking created successfully", "success");
+
     setShowForm(false);
     fetchData();
-  };
 
-  const updateStatus = async (id: string, status: string) => {
-    await supabase.from("bookings").update({ status } as any).eq("id", id);
+  } catch (err) {
+    console.error(err);
+    Swal.fire("Error", "Something went wrong", "error");
+  }
+
+  setSaving(false);
+};
+
+const updateStatus = async (id: string, status: string) => {
+  try {
+    const res = await fetch(`${booking}/${id}`, {
+      method: "PUT", // or PATCH (recommended)
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to update status");
+    }
+
     fetchData();
-  };
+
+  } catch (err) {
+    console.error(err);
+    Swal.fire("Error", "Failed to update status", "error");
+  }
+};
+
 
   const updatePayment = async (id: string, payment_status: string) => {
-    await supabase.from("bookings").update({ payment_status } as any).eq("id", id);
+  try {
+    const res = await fetch(`${payment_status}/${id}`, {
+      method: "PUT", // or PATCH
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ payment_status }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to update payment");
+    }
+
     fetchData();
-  };
+
+  } catch (err) {
+    console.error(err);
+    Swal.fire("Error", "Failed to update payment", "error");
+  }
+};
 
   const statusColors: Record<string, string> = {
     pending: "bg-amber-100 text-amber-700",
@@ -85,31 +196,31 @@ export default function AdminBookings() {
   };
 
   const columns: Column<Booking>[] = [
-    { key: "booking_id", label: "Booking ID", render: b => <span className="font-mono text-xs font-bold text-foreground">{b.booking_id}</span>, searchable: b => b.booking_id },
-    { key: "user", label: "Customer", render: b => <span className="text-sm text-foreground">{profiles[b.user_id] || b.user_id.slice(0, 8)}</span> },
-    { key: "type", label: "Type", hidden: "md", render: b => <span className="capitalize text-sm">{b.booking_type}</span> },
-    { key: "amount", label: "Amount", render: b => <span className="font-semibold text-foreground">{b.currency} {b.amount}</span> },
+    { key: "booking_id", label: "Booking ID", render: b => <span className="font-mono text-xs font-bold text-foreground">{b.id}</span>, searchable: b => b.booking_id },
+    // { key: "user", label: "Customer", render: b => <span className="text-sm text-foreground">{profiles[b.user_id] || b.user_id.slice(0, 8)}</span> },
+    { key: "type", label: "Type", hidden: "md", render: b => <span className="capitalize text-sm">{b.travel_type_name}</span> },
+    { key: "amount", label: "Amount", render: b => <span className="font-semibold text-foreground">{b.sale_cur_name} </span> },
     { key: "status", label: "Status", render: b => (
-      <select value={b.status} onChange={e => updateStatus(b.id, e.target.value)} className={`text-xs font-semibold rounded-full px-2 py-1 border-0 cursor-pointer ${statusColors[b.status] || "bg-muted"}`}>
+      <select value={b.tkt_status_name} onChange={e => updateStatus(b.id, e.target.value)} className={`text-xs font-semibold rounded-full px-2 py-1 border-0 cursor-pointer ${statusColors[b.tkt_status_name] || "bg-muted"}`}>
         <option value="pending">Pending</option>
         <option value="confirmed">Confirmed</option>
         <option value="cancelled">Cancelled</option>
       </select>
     )},
-    { key: "payment", label: "Payment", render: b => (
-      <select value={b.payment_status} onChange={e => updatePayment(b.id, e.target.value)} className="text-xs font-medium rounded-lg px-2 py-1 border border-border bg-card cursor-pointer">
-        <option value="unpaid">Unpaid</option>
-        <option value="paid">Paid</option>
-        <option value="refunded">Refunded</option>
-      </select>
-    )},
-    { key: "date", label: "Date", hidden: "md", render: b => <span className="text-xs text-muted-foreground">{format(new Date(b.booking_date), "dd MMM yy")}</span> },
+    // { key: "payment", label: "Payment", render: b => (
+    //   <select value={b.payment_status} onChange={e => updatePayment(b.id, e.target.value)} className="text-xs font-medium rounded-lg px-2 py-1 border border-border bg-card cursor-pointer">
+    //     <option value="unpaid">Unpaid</option>
+    //     <option value="paid">Paid</option>
+    //     <option value="refunded">Refunded</option>
+    //   </select>
+    // )},
+    { key: "date", label: "Date", hidden: "md", render: b => <span className="text-xs text-muted-foreground">{format(new Date(b.added_on), "dd MMM yy")}</span> },
   ];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <div><h1 className="font-display text-2xl font-bold text-foreground">Bookings</h1><p className="text-sm text-muted-foreground mt-1">{bookings.length} bookings</p></div>
+        <div><h1 className="font-display text-2xl font-bold text-foreground">Bookings</h1><p className="text-sm text-muted-foreground mt-1"> {totalBookings} bookings</p></div>
         <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
           <Plus className="w-4 h-4" /> Add Booking
         </button>
@@ -145,8 +256,23 @@ export default function AdminBookings() {
           </div>
         </div>
       )}
-
-      <AdminDataTable data={bookings} columns={columns} loading={loading} emptyIcon={<Ticket className="w-12 h-12 mx-auto opacity-30" />} emptyText="No bookings yet" searchPlaceholder="Search bookings…" />
+<AdminDataTable
+  data={bookings}
+  columns={columns}
+  loading={loading}
+  pagination={{
+    currentPage: page,
+    totalPages,
+    limit: 10,
+    total: totalBookings,
+  }}
+  onPageChange={setPage}
+  emptyIcon={
+    <Ticket className="w-12 h-12 mx-auto opacity-30" />
+  }
+  emptyText="No bookings yet"
+  searchPlaceholder="Search bookings…"
+/>
     </div>
   );
 }

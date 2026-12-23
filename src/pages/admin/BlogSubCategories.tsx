@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { Plus, Edit, Trash2, Tag, ExternalLink } from "lucide-react";
 import Swal from "sweetalert2";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
+import { blog_categories, blog_subcategories } from "@/api/Index";
 
 type SubCategory = { id: string; name: string; slug: string; category_id: string | null; created_at: string };
 type Category = { id: string; name: string };
@@ -16,33 +16,125 @@ export default function BlogSubCategories() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState(""); const [slug, setSlug] = useState(""); const [categoryId, setCategoryId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(1);
 
-  const fetchData = async () => {
-    setLoading(true);
+const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  total: 0,
+  limit: 10,
+});
+ const fetchData = async (currentPage = 1) => {
+  setLoading(true);
+
+  try {
     const [subRes, catRes] = await Promise.all([
-      supabase.from("blog_sub_categories").select("*").order("name"),
-      supabase.from("blog_categories").select("id, name").order("name"),
+      fetch(
+        `${blog_subcategories}?page=${currentPage}&limit=10&orderBy=name&order=ASC`
+      ),
+      fetch(
+        `${blog_categories}?fields=id,name&orderBy=name`
+      ),
     ]);
-    if (subRes.data) setSubCategories(subRes.data);
-    if (catRes.data) setCategories(catRes.data);
-    setLoading(false);
-  };
 
-  useEffect(() => { fetchData(); }, []);
+    const subData = await subRes.json();
+    const catData = await catRes.json();
+
+    if (subRes.ok) {
+      setSubCategories(subData.data || []);
+
+      setPagination(
+        subData.pagination || {
+          currentPage: 1,
+          totalPages: 1,
+          total: 0,
+          limit: 10,
+        }
+      );
+    }
+
+    if (catRes.ok) {
+      setCategories(catData.data || []);
+    }
+  } catch (err) {
+    console.log(err);
+  } finally {
+    setLoading(false);
+  }
+};
+  useEffect(() => {
+  fetchData(page);
+}, [page]);
 
   const handleSave = async () => {
     if (!name.trim()) return;
     const finalSlug = slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     setSaving(true);
-    if (editingId) await supabase.from("blog_sub_categories").update({ name: name.trim(), slug: finalSlug, category_id: categoryId || null }).eq("id", editingId);
-    setName(""); setSlug(""); setCategoryId(""); setEditingId(null); setSaving(false);
-    fetchData();
+     try {
+    const res = await fetch(
+      `${blog_subcategories}/${editingId}`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim() ||"",
+          slug: finalSlug ||"",
+          category_id: categoryId || "",
+        }),
+      }
+    );
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error);
+
+    Swal.fire({ icon: "success", title: "Updated!" });
+
+    setName("");
+    setSlug("");
+    setCategoryId("");
+    setEditingId(null);
+
+    fetchData(page);
+
+  } catch (err) {
+    Swal.fire({
+      icon: "error",
+      title: err.message || "Error",
+    });
+  } setSaving(false);
+    fetchData(page);
   };
 
   const handleEdit = (s: SubCategory) => { setEditingId(s.id); setName(s.name); setSlug(s.slug); setCategoryId(s.category_id ?? ""); };
   const handleDelete = async (id: string) => {
     const r = await Swal.fire({ title: "Delete Sub Category?", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (r.isConfirmed) { await supabase.from("blog_sub_categories").delete().eq("id", id); fetchData(); }
+     if (!r.isConfirmed) return;
+
+  try {
+    const res = await fetch(`${blog_subcategories}/${id}`, {
+      method: "DELETE",
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error);
+
+    Swal.fire({
+      icon: "success",
+      title: "Deleted!",
+    });
+
+    fetchData(page);
+
+  } catch (err) {
+    Swal.fire({
+      icon: "error",
+      title: err.message || "Error",
+    });
+  }
   };
 
   const columns: Column<SubCategory>[] = [
@@ -62,7 +154,8 @@ export default function BlogSubCategories() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-display text-2xl font-bold text-foreground">Blog Sub Category List</h1>
-        <button onClick={() => navigate("/admin/blog-sub-categories/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add Sub Category</button>
+         
+        <button onClick={() => navigate("/control/blog-sub-categories/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add Sub Category</button>
       </div>
 
       {editingId && (
@@ -75,7 +168,18 @@ export default function BlogSubCategories() {
         </div>
       )}
 
-      <AdminDataTable data={subCategories} columns={columns} loading={loading} emptyIcon={<Tag className="w-12 h-12 mx-auto opacity-30" />} emptyText="No sub categories yet" searchPlaceholder="Search sub categories…" />
+<AdminDataTable
+  data={subCategories}
+  columns={columns}
+  loading={loading}
+  pagination={pagination}
+  onPageChange={(newPage) => {
+    setPage(newPage);
+  }}
+  emptyIcon={<Tag className="w-12 h-12 mx-auto opacity-30" />}
+  emptyText="No sub categories yet"
+  searchPlaceholder="Search sub categories…"
+/>
     </div>
   );
 }

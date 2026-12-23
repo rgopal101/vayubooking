@@ -3,12 +3,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Facebook, Instagram, Twitter, Linkedin, Youtube, MessageCircle } from "lucide-react";
+import { Facebook, Instagram, Twitter, Linkedin, Youtube, MessageCircle,Star } from "lucide-react";
 
 interface Props {
   settings: Record<string, string>;
   onSave: (entries: Record<string, string>) => Promise<boolean>;
 }
+
+ 
 
 const SOCIAL_FIELDS = [
   { key: "social_facebook", label: "Facebook URL", icon: Facebook, placeholder: "https://facebook.com/..." },
@@ -17,6 +19,7 @@ const SOCIAL_FIELDS = [
   { key: "social_linkedin", label: "LinkedIn URL", icon: Linkedin, placeholder: "https://linkedin.com/..." },
   { key: "social_youtube", label: "YouTube URL", icon: Youtube, placeholder: "https://youtube.com/..." },
   { key: "social_whatsapp", label: "WhatsApp Number / Link", icon: MessageCircle, placeholder: "https://wa.me/91..." },
+  { key: "social_trustpilot", label: "Trustpilot URL", icon: Star, placeholder: "https://www.trustpilot.com/" },
 ];
 
 export default function SocialMediaSettings({ settings, onSave }: Props) {

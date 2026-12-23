@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Plus, Edit, Trash2, Tag, ExternalLink } from "lucide-react";
 import Swal from "sweetalert2";
+import { blog_categories } from "@/api/Index";
 
 type Category = { id: string; name: string; slug: string; created_at: string };
 
@@ -13,38 +13,140 @@ export default function Categories() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fetch = async () => {
+const fetchCategories = async () => {
+  try {
     setLoading(true);
-    const { data } = await supabase.from("blog_categories").select("*").order("name");
-    if (data) setCategories(data);
-    setLoading(false);
-  };
 
-  useEffect(() => { fetch(); }, []);
+    const res = await fetch(
+      `${blog_categories}?fields=id,name,slug&orderBy=name&order=ASC`
+    );
 
-  const handleSave = async () => {
-    if (!name.trim()) return;
-    const finalSlug = slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    setSaving(true);
+    const result = await res.json();
 
-    if (editingId) {
-      await supabase.from("blog_categories").update({ name: name.trim(), slug: finalSlug }).eq("id", editingId);
-    } else {
-      await supabase.from("blog_categories").insert({ name: name.trim(), slug: finalSlug });
+    if (result.success) {
+      setCategories(result.data);
     }
 
-    setName(""); setSlug(""); setEditingId(null); setSaving(false);
-    fetch();
-  };
+  } catch (error) {
+    console.error(error);
+
+  } finally {
+    setLoading(false);
+  }
+};
+
+  useEffect(() => { fetchCategories(); }, []);
+
+const handleSave = async () => {
+  if (!name.trim()) return;
+
+  const finalSlug =
+    slug.trim() ||
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+  try {
+    setSaving(true);
+
+    const body = {
+      name: name.trim() ||"",
+      slug: finalSlug ||"",
+    };
+
+    let res;
+
+    // ✅ UPDATE
+    if (editingId) {
+      res = await fetch(`${blog_categories}/${editingId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+    } else {
+      // ✅ CREATE
+      res = await fetch(blog_categories, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    }
+
+    const result = await res.json();
+
+    if (result.success) {
+      setName("");
+      setSlug("");
+      setEditingId(null);
+
+      fetchCategories();
+    } else {
+      console.error(result.message);
+    }
+
+  } catch (error) {
+    console.error(error);
+
+  } finally {
+    setSaving(false);
+  }
+};
 
   const handleEdit = (cat: Category) => {
     setEditingId(cat.id); setName(cat.name); setSlug(cat.slug);
   };
 
-  const handleDelete = async (id: string) => {
-    const r = await Swal.fire({ title: "Delete Category?", text: "Blogs using this category will be unlinked.", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (r.isConfirmed) { await supabase.from("blog_categories").delete().eq("id", id); fetch(); }
-  };
+const handleDelete = async (id: string) => {
+  const r = await Swal.fire({
+    title: "Delete Category?",
+    text: "Blogs using this category will be unlinked.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "hsl(0 84% 60%)",
+    confirmButtonText: "Delete",
+  });
+
+  if (!r.isConfirmed) return;
+
+  try {
+    const res = await fetch(`${blog_categories}/${id}`, {
+      method: "DELETE",
+    });
+
+    const result = await res.json();
+
+    if (result.success) {
+      fetchCategories();
+
+      Swal.fire({
+        icon: "success",
+        title: "Deleted",
+        text: result.message,
+      });
+    } else {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: result.message,
+      });
+    }
+
+  } catch (error) {
+    console.error(error);
+
+    Swal.fire({
+      icon: "error",
+      title: "Error",
+      text: "Something went wrong",
+    });
+  }
+};
 
   return (
     <div>

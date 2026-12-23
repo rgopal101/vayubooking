@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
-
+import { airport_search } from "@/api/Index";
 export interface Airport {
   id: number;
   airport_name: string;
@@ -19,34 +18,48 @@ export function useAirportSearch(query: string, enabled: boolean = true) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const search = useCallback(async (q: string) => {
-    if (q.length < 1) {
-      setResults([]);
-      return;
-    }
+ const search = useCallback(async (q: string) => {
+  if (q.length < 1) {
+    setResults([]);
+    return;
+  }
 
-    // Cancel previous request
-    if (abortRef.current) abortRef.current.abort();
-    abortRef.current = new AbortController();
+  // cancel previous request
+  if (abortRef.current) {
+    abortRef.current.abort();
+  }
 
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.rpc("search_airports", {
-        search_query: q,
-        result_limit: 15,
-      });
+  abortRef.current = new AbortController();
 
-      if (error) throw error;
-      setResults((data as Airport[]) || []);
-    } catch (err: any) {
-      if (err?.name !== "AbortError") {
-        console.error("Airport search error:", err);
-        setResults([]);
+  setLoading(true);
+
+  try {
+    const res = await fetch(
+      `${airport_search}?query=${encodeURIComponent(q)}&limit=15`,
+      {
+        signal: abortRef.current.signal,
       }
-    } finally {
-      setLoading(false);
+    );
+
+    const result = await res.json();
+    setResults(result.data || []);
+
+  } catch (err: any) {
+
+    if (err?.name !== "AbortError") {
+      console.error(
+        "Airport search error:",
+        err
+      );
+
+      setResults([]);
     }
-  }, []);
+
+  } finally {
+    setLoading(false);
+  }
+
+}, []);
 
   useEffect(() => {
     if (!enabled) return;

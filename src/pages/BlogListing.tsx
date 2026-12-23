@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import ListingPage, { ListingItem, ListingCategory } from "@/components/ListingPage";
+import { blog_categories,blogs as blog_APi } from "@/api/Index";
 
 const PAGE_SIZE = 8;
 
@@ -18,65 +18,88 @@ export default function BlogListing() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setNotFound(false);
-      setPage(1);
+ useEffect(() => {
+  const fetchData = async () => {
+    setLoading(true);
+    setNotFound(false);
+    setPage(1);
 
-      // Fetch categories
-      const { data: catData } = await supabase.from("blog_categories").select("id,name,slug").order("name");
-      const cats = catData ?? [];
+    try {
+      // ✅ 1. Categories (same as select id,name,slug)
+      const catRes = await fetch(
+        `${blog_categories}?fields=id,name,slug&sort=name&order=asc`
+      );
+      const catJson = await catRes.json();
+      const cats = catJson?.data ?? [];
 
-      // Validate category
-      let activeCat: { id: string; name: string; slug: string } | null = null;
+      // ✅ 2. Validate category
+      let activeCat: any = null;
+
       if (queryCat) {
-        activeCat = cats.find((c) => c.slug === queryCat) ?? null;
+        activeCat = cats.find((c: any) => c.slug === queryCat) ?? null;
+
         if (!activeCat) {
           setNotFound(true);
           setLoading(false);
           return;
         }
       }
-      setActiveCategory(activeCat ? { name: activeCat.name, slug: activeCat.slug } : null);
 
-      // Fetch all published blogs
-      let query = supabase
-        .from("blogs")
-        .select("id,title,slug,featured_image,short_description,created_at,category_id")
-        .in("status", ["published", "active"])
-        .order("created_at", { ascending: false });
+      setActiveCategory(
+        activeCat ? { name: activeCat.name, slug: activeCat.slug } : null
+      );
 
-      if (activeCat) query = query.eq("category_id", activeCat.id);
+      let blogUrl = `${blog_APi}?status=published,active&fields=id,title,slug,featured_image,short_description,created_at,category_id&sort=created_at&order=desc`;
 
-      const { data: blogData } = await query;
-      const blogs = blogData ?? [];
+      if (activeCat) {
+        blogUrl += `&category_id=${activeCat.id}`;
+      }
+
+      const blogRes = await fetch(blogUrl);
+      const blogJson = await blogRes.json();
+      const blogs = blogJson?.data ?? [];
+
       setAllBlogs(blogs);
 
-      // Category counts (all blogs, not filtered)
-      const { data: allBlogsData } = await supabase
-        .from("blogs")
-        .select("id,category_id")
-        .in("status", ["published", "active"]);
-      const all = allBlogsData ?? [];
+      // ✅ 4. All blogs (for category counts)
+      const allRes = await fetch(
+        `${blog_APi}?status=published,active&fields=id,category_id`
+      );
+      const allJson = await allRes.json();
+      const all = allJson?.data ?? [];
 
-      setCategories(cats.map((c) => ({ id: c.id, name: c.name, slug: c.slug, count: all.filter((b) => b.category_id === c.id).length })));
+      setCategories(
+        cats.map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          count: all.filter((b: any) => b.category_id === c.id).length,
+        }))
+      );
 
-      // Recent 5
-      const recentBlogs = (activeCat ? blogs : (blogData ?? [])).slice(0, 5);
-      setRecentItems(recentBlogs.map((b) => ({
-        id: b.id,
-        title: b.title,
-        slug: b.slug,
-        image: b.featured_image,
-        date: b.created_at,
-        excerpt: b.short_description,
-      })));
+      // ✅ 5. Recent blogs (same logic as before)
+      const recentBlogs = blogs.slice(0, 5);
 
-      setLoading(false);
-    };
-    fetchData();
-  }, [queryCat]);
+      setRecentItems(
+        recentBlogs.map((b: any) => ({
+          id: b.id,
+          title: b.title,
+          slug: b.slug,
+          image: b.featured_image,
+          date: b.created_at,
+          excerpt: b.short_description,
+        }))
+      );
+    } catch (err) {
+      console.error(err);
+      setNotFound(true);
+    }
+
+    setLoading(false);
+  };
+
+  fetchData();
+}, [queryCat]);
 
   // Client-side search filter
   const filtered = useMemo(() => {

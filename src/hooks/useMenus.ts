@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-
+import { menus as menu_api } from "@/api/Index";
 export type MenuItem = {
   id: string;
   menu_id: string;
@@ -26,19 +25,18 @@ export function useMenus() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchMenus = async () => {
-      const { data: menuRows } = await supabase.from("menus").select("*").order("name");
-      const { data: itemRows } = await supabase.from("menu_items").select("*").order("sort_order");
+ const fetchMenus = async () => {
+  try {
+    const res = await fetch(menu_api);
+    const json = await res.json();
 
-      if (menuRows) {
-        const result: MenuWithItems[] = menuRows.map((m) => ({
-          ...m,
-          items: ((itemRows ?? []) as MenuItem[]).filter((i) => i.menu_id === m.id),
-        }));
-        setMenus(result);
-      }
-      setLoading(false);
-    };
+    setMenus(json.data);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+};
     fetchMenus();
   }, []);
 

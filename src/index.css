@@ -122,6 +122,37 @@
 }
 
 @layer components {
+     .small-swal {
+    @apply w-[22rem] rounded-xl px-5 py-4;
+  }
+
+  .small-swal-icon {
+    @apply scale-75 my-2;
+  }
+
+  .small-swal-title {
+    @apply text-[17px] font-semibold leading-5 text-gray-900;
+  }
+
+  .small-swal-text {
+    @apply text-[14px] leading-5 text-gray-600 mt-1;
+  }
+
+  .small-swal-btn {
+    @apply px-5 py-2 text-sm font-medium rounded-md;
+  }
+
+  .small-swal-confirm {
+    @apply bg-blue-600 text-white hover:bg-blue-700;
+  }
+
+  .small-swal-cancel {
+    @apply bg-gray-200 text-gray-700 hover:bg-gray-300;
+  }
+
+  .small-swal-actions {
+    @apply gap-3 mt-4;
+  }
   /* Brand gradient background */
   .bg-brand-gradient {
     background: var(--grad-brand);
@@ -199,6 +230,19 @@
     @apply hover:border-primary/50;
     min-height: 52px;
   }
+   .signup-form-input {
+    @apply w-full rounded-xl border border-border bg-card px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary;
+    @apply hover:border-primary/50;
+    /* min-height: 52px; */
+  }
+   .login-form-input {
+    @apply w-full rounded-xl border border-border bg-card px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary;
+    @apply hover:border-primary/50;
+    /* min-height: 52px; */
+  }
+
 
   /* Badges */
   .badge-teal {
@@ -206,7 +250,7 @@
     background: hsl(186 75% 42% / 0.12);
     color: hsl(186 75% 32%);
   }
-  .badge-teal-hero {
+    .badge-teal-hero {
     @apply inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold;
     background: hsl(0 0% 100% / 0.18);
     color: #ffffff;
@@ -334,8 +378,9 @@
 .signup-phone-wrapper .phone-input-wrapper {
   border: 1px solid hsl(var(--border));
   border-radius: 0.75rem;
-  height: 60px;
+  /* height: 60px; */
   padding-left: 2.5rem;
+  padding: 0.5rem;
   background: hsl(var(--background));
 }
 .signup-phone-wrapper .phone-input-wrapper:focus-within {
@@ -515,33 +560,66 @@
   outline: none !important;
   box-shadow: none !important;
 }
+@keyframes planeFly {
+  0% {
+    left: -20px;
+    transform: translateY(-50%) rotate(8deg);
+  }
 
-/* Trust Badges Swiper Navigation Arrows */
-.trust-badges-swiper {
-  position: relative;
-  padding: 0 36px;
+  50% {
+    transform: translateY(-50%) rotate(8deg);
+  }
+
+  100% {
+    left: calc(100% - 10px);
+    transform: translateY(-50%) rotate(8deg);
+  }
 }
-.trust-badges-swiper .swiper-button-prev,
-.trust-badges-swiper .swiper-button-next {
-  width: 28px;
-  height: 28px;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  top: 50%;
-  transform: translateY(-50%);
-  margin-top: 0;
-}
-.trust-badges-swiper .swiper-button-prev {
-  left: 0;
-}
-.trust-badges-swiper .swiper-button-next {
-  right: 0;
-}
-.trust-badges-swiper .swiper-button-prev::after,
-.trust-badges-swiper .swiper-button-next::after {
-  font-size: 12px;
-  font-weight: 700;
-  color: hsl(var(--foreground));
-}
+/* @media (max-width: 690px) {
+
+  .flatpickr-calendar.multiMonth {
+    width: 340px !important;
+    max-width: 100% !important;
+  }
+
+  .flatpickr-calendar.multiMonth .flatpickr-months {
+    display: block !important;
+  }
+
+  .flatpickr-calendar.multiMonth .flatpickr-month {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    display: block !important;
+  }
+
+  .flatpickr-calendar.multiMonth .flatpickr-rContainer,
+  .flatpickr-calendar.multiMonth .flatpickr-days {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+
+  .flatpickr-calendar.multiMonth .dayContainer,
+  .flatpickr-calendar.multiMonth .flatpickr-weekdaycontainer {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .flatpickr-calendar.multiMonth .flatpickr-weekdays {
+    width: 100% !important;
+  }
+
+  .flatpickr-calendar.multiMonth .flatpickr-month + .flatpickr-month {
+    margin-top: 12px !important;
+  }
+
+  .flatpickr-calendar.multiMonth .dayContainer + .dayContainer {
+    margin-top: 20px !important;
+  }
+
+  .flatpickr-calendar.multiMonth .flatpickr-monthDropdown-months {
+    width: auto !important;
+  }
+} */

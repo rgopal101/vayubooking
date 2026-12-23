@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { DollarSign, Plus, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
 import Swal from "sweetalert2";
+import { currency } from "@/api/Index";
 
 type CurrencyRate = { id: string; currency_code: string; currency_name: string; symbol: string; rate_to_inr: number; is_active: boolean; updated_at: string };
 
@@ -16,9 +16,16 @@ export default function AdminCurrencyRates() {
 
   const fetchData = async () => {
     setLoading(true);
-    const { data } = await supabase.from("currency_rates").select("*").order("currency_code");
-    setRates((data as any) || []);
+     try {
+    const res = await fetch(currency);
+    const data = await res.json();
+
+    setRates(data || []);
+  } catch (err) {
+    console.error(err);
+  } finally {
     setLoading(false);
+  }
   };
 
   useEffect(() => { fetchData(); }, []);
@@ -32,22 +39,68 @@ export default function AdminCurrencyRates() {
   };
 
   const handleSave = async () => {
-    if (!form.currency_code || !form.currency_name || !form.symbol || !form.rate_to_inr) return toast.error("All fields required");
-    const payload = { currency_code: form.currency_code.toUpperCase(), currency_name: form.currency_name, symbol: form.symbol, rate_to_inr: parseFloat(form.rate_to_inr), is_active: form.is_active } as any;
+  if (
+    !form.currency_code ||
+    !form.currency_name ||
+    !form.symbol ||
+    !form.rate_to_inr
+  ) {
+    return toast.error("All fields required");
+  }
+
+  const payload = {
+    currency_code: form.currency_code.toUpperCase(),
+    currency_name: form.currency_name,
+    symbol: form.symbol,
+    rate_to_inr: parseFloat(form.rate_to_inr),
+    is_active: form.is_active,
+  };
+
+  try {
     if (editing) {
-      await supabase.from("currency_rates").update(payload).eq("id", editing.id);
+      await fetch(`${currency}/${editing.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
     } else {
-      await supabase.from("currency_rates").insert(payload);
+      await fetch(currency, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
     }
+
     toast.success(editing ? "Rate updated!" : "Currency added!");
     resetForm();
     fetchData();
-  };
+  } catch (err) {
+    console.error(err);
+    toast.error("Something went wrong");
+  }
+};
 
-  const handleDelete = async (r: CurrencyRate) => {
-    const res = await Swal.fire({ title: "Delete Currency?", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (res.isConfirmed) { await supabase.from("currency_rates").delete().eq("id", r.id); fetchData(); }
-  };
+ const handleDelete = async (r: CurrencyRate) => {
+  const res = await Swal.fire({
+    title: "Delete Currency?",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "hsl(0 84% 60%)",
+    confirmButtonText: "Delete",
+  });
+
+  if (!res.isConfirmed) return;
+
+  try {
+    await fetch(`${currency}/${r.id}`, {
+      method: "DELETE",
+    });
+
+    fetchData();
+  } catch (err) {
+    console.error(err);
+  }
+};
 
   const columns: Column<CurrencyRate>[] = [
     { key: "code", label: "Code", render: r => <span className="font-mono font-bold text-foreground">{r.currency_code}</span>, searchable: r => r.currency_code },

@@ -1,9 +1,8 @@
 import { useState } from "react";
-import Layout from "@/components/Layout";
 import { useEnquirySubmit } from "@/hooks/useEnquiry";
 import { Hotel, Star, Send, CheckCircle } from "lucide-react";
 import FlatpickrInput from "@/components/FlatpickrInput";
-
+import Seo from "@/components/Seo";
 const CITIES = [
   "Delhi", "Mumbai", "Bangalore", "Chennai", "Hyderabad", "Kolkata",
   "Dubai", "Singapore", "Bangkok", "Bali", "Maldives", "Paris",
@@ -60,10 +59,11 @@ export default function HotelsPage() {
   };
 
   return (
-    <Layout
+    <>
+    <Seo
       title="Hotel Booking | Vayubooking"
       description="Book hotels worldwide at best prices. Luxury resorts, boutique hotels, budget stays. Best rates guaranteed."
-    >
+    />
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
@@ -207,6 +207,6 @@ export default function HotelsPage() {
           </div>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

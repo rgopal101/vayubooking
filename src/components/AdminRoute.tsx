@@ -1,18 +1,44 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-export default function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth();
+export default function AdminRoute({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { token, userType, loading } = useAuth();
+
+  const adminTypes = [
+    "admin",
+    "editor",
+    "author",
+  ];
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center">
+        Loading...
       </div>
     );
   }
 
-  if (!session) return <Navigate to="/admin/login" replace />;
+  if (!token) {
+    return (
+      <Navigate
+        to="/control/login"
+        replace
+      />
+    );
+  }
+
+  if (!adminTypes.includes(userType || "")) {
+    return (
+      <Navigate
+        to="/customer/dashboard"
+        replace
+      />
+    );
+  }
 
   return <>{children}</>;
 }

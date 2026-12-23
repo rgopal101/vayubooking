@@ -1,10 +1,9 @@
 import { useState, useRef } from "react";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Upload, X, Image as ImageIcon } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import {  X, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
+import { upload } from "@/api/Index";
 
 interface Props {
   settings: Record<string, string>;
@@ -21,27 +20,37 @@ function ImageUploadField({ label, settingKey, currentUrl, onUploaded }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  const handleUpload = async (file: File) => {
+const handleUpload = async (file: File) => {
+  try {
     setUploading(true);
-    const ext = file.name.split(".").pop();
-    const path = `${settingKey}.${ext}`;
 
-    const { error: uploadError } = await supabase.storage
-      .from("site-assets")
-      .upload(path, file, { upsert: true });
+    const formData = new FormData();
 
-    if (uploadError) {
-      toast.error("Upload failed: " + uploadError.message);
-      setUploading(false);
+    formData.append("file", file);
+    formData.append("folder", "branding");
+
+    const res = await fetch(`${upload}`, {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      toast.error(data.message || "Upload failed");
       return;
     }
 
-    const { data } = supabase.storage.from("site-assets").getPublicUrl(path);
-    const url = data.publicUrl + "?t=" + Date.now();
-    onUploaded(settingKey, url);
-    setUploading(false);
+    onUploaded(settingKey, data.url);
+
     toast.success(`${label} uploaded`);
-  };
+  } catch (err) {
+    console.error(err);
+    toast.error("Upload failed");
+  } finally {
+    setUploading(false);
+  }
+};
 
   const handleRemove = () => {
     onUploaded(settingKey, "");

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { ChevronDown, Eye, X, Download, MessageSquare, Trash2 } from "lucide-react";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
 import Swal from "sweetalert2";
+import { enquiries } from "@/api/Index";
 
 type Lead = {
   id: string; name: string; email: string; phone: string | null; type: string; status: string;
@@ -24,25 +24,113 @@ export default function Leads() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [selected, setSelected] = useState<Lead | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  
+  const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  limit: 10,
+  total: 0,
+});
 
-  const fetchLeads = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("enquiries").select("*").order("created_at", { ascending: false });
-    if (data) setLeads(data as Lead[]);
-    setLoading(false);
-  };
+const fetchLeads = async (
+  page = pagination.currentPage,
+  limit = pagination.limit,
+  searchValue = search
+) => {
+  setLoading(true);
 
-  useEffect(() => { fetchLeads(); }, []);
+  try {
+    let url = `${enquiries}?sort=created_at&order=DESC`;
 
-  const handleStatusChange = async (id: string, newStatus: string) => {
-    setUpdatingId(id);
-    const { error } = await supabase.from("enquiries").update({ status: newStatus }).eq("id", id);
-    if (!error) {
-      setLeads(prev => prev.map(l => l.id === id ? { ...l, status: newStatus } : l));
-      if (selected?.id === id) setSelected(prev => prev ? { ...prev, status: newStatus } : null);
+    if (searchValue.trim()) {
+      // Search → no pagination
+      url += `&search=${encodeURIComponent(searchValue)}`;
+    } else {
+      // Normal listing → pagination
+      url += `&page=${page}&limit=${limit}`;
     }
-    setUpdatingId(null);
+
+    const res = await fetch(url, {
+      cache: "no-store",
+    });
+
+    const data = await res.json();
+
+    setLeads(data.data || []);
+
+  if (!searchValue.trim() && data.pagination) {
+  setPagination((prev) => ({
+    ...prev,
+    currentPage: data.pagination.currentPage,
+    totalPages: data.pagination.totalPages,
+    total: data.pagination.total,
+    limit: data.pagination.limit,
+  }));
+} else {
+  setPagination((prev) => ({
+    ...prev,
+    total: data.total || data.data?.length || 0,
+  }));
+}
+  } catch (err) {
+    console.error(err);
+  }
+
+  setLoading(false);
+};
+
+
+
+useEffect(() => {
+  const loadData = async () => {
+    if (search.trim()) {
+      await fetchLeads(
+        1,
+        pagination.limit,
+        search.trim()
+      );
+    } else {
+      await fetchLeads(
+        pagination.currentPage,
+        pagination.limit
+      );
+    }
   };
+
+  loadData();
+}, [
+  pagination.currentPage,
+  pagination.limit,
+  search,
+]);
+const handleStatusChange = async (id: string, newStatus: string) => {
+  setUpdatingId(id);
+
+  try {
+    const res = await fetch(`${enquiries}/${id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status: newStatus }),
+    });
+
+    if (res.ok) {
+      setLeads(prev =>
+        prev.map(l => (l.id === id ? { ...l, status: newStatus } : l))
+      );
+
+      if (selected?.id === id) {
+        setSelected(prev => (prev ? { ...prev, status: newStatus } : null));
+      }
+    }
+  } catch (err) {
+    console.error(err);
+  }
+
+  setUpdatingId(null);
+};
 
   const handleDelete = async (id: string) => {
     const result = await Swal.fire({
@@ -54,24 +142,84 @@ export default function Leads() {
       confirmButtonText: "Yes, delete",
     });
     if (!result.isConfirmed) return;
-    const { error } = await supabase.from("enquiries").delete().eq("id", id);
-    if (!error) {
+   try {
+    const res = await fetch(`${enquiries}/${id}`, {
+      method: "DELETE",
+    });
+
+    if (res.ok) {
       setLeads(prev => prev.filter(l => l.id !== id));
       if (selected?.id === id) setSelected(null);
     }
+  } catch (err) {
+    console.error(err);
+  }
   };
 
   const formatDate = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
-  const exportCSV = () => {
-    const headers = ["Name", "Email", "Phone", "Type", "Status", "Date"];
-    const rows = filteredData.map(l => [l.name, l.email, l.phone ?? "", l.type, l.status, formatDate(l.created_at)]);
-    const csv = [headers, ...rows].map(r => r.map(c => `"${c}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
+ const exportCSV = async () => {
+  try {
+    const res = await fetch(
+      `${enquiries}?sort=created_at&order=DESC&exportAll=true`,
+      { cache: "no-store" }
+    );
+
+
+
+
+    const data = await res.json();
+
+    const allLeads: Lead[] = data.data || [];
+
+    const headers = [
+      "Name",
+      "Email",
+      "Phone",
+      "Type",
+      "Status",
+      "Date",
+    ];
+
+    const rows = allLeads.map((l) => [
+      l.name,
+      l.email,
+      l.phone ?? "",
+      TYPE_LABELS[l.type] ?? l.type,
+      l.status,
+      formatDate(l.created_at),
+    ]);
+
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "leads.csv"; a.click();
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `leads-${new Date().toISOString().split("T")[0]}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
     URL.revokeObjectURL(url);
-  };
+  } catch (error) {
+    console.error(error);
+
+    Swal.fire({
+      icon: "error",
+      title: "Export failed",
+    });
+  }
+};
 
   const types = [...new Set(leads.map(l => l.type))];
 
@@ -135,22 +283,52 @@ export default function Leads() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Leads</h1>
-          <p className="text-sm text-muted-foreground mt-1">{leads.length} total enquiries</p>
+         <p className="text-sm text-muted-foreground mt-1">
+  {pagination.total} total enquiries
+</p>
         </div>
         <button onClick={exportCSV} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
           <Download className="w-4 h-4" /> Export CSV
         </button>
       </div>
 
-      <AdminDataTable
-        data={filteredData}
-        columns={columns}
-        loading={loading}
-        emptyIcon={<MessageSquare className="w-12 h-12 mx-auto opacity-30" />}
-        emptyText="No leads found"
-        searchPlaceholder="Search by name, email, phone…"
-        extraFilters={extraFilters}
-      />
+<AdminDataTable
+  data={filteredData}
+  columns={columns}
+  loading={loading}
+  pagination={!search ? pagination : undefined}
+  searchValue={search}
+ onSearchChange={(value) => {
+  setSearch(value);
+
+  if (value.trim()) {
+    setPagination((prev) => ({
+      ...prev,
+      currentPage: 1,
+    }));
+  }
+}}
+  perPage={pagination.limit}
+  onPageChange={(page) =>
+    setPagination((prev) => ({
+      ...prev,
+      currentPage: page,
+    }))
+  }
+  onPerPageChange={(limit) =>
+    setPagination((prev) => ({
+      ...prev,
+      limit,
+      currentPage: 1,
+    }))
+  }
+  emptyIcon={
+    <MessageSquare className="w-12 h-12 mx-auto opacity-30" />
+  }
+  emptyText="No leads found"
+  searchPlaceholder="Search by name, email, phone..."
+  extraFilters={extraFilters}
+/>
 
       {/* Detail Modal */}
       {selected && (

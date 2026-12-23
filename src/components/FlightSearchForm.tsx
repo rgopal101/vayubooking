@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, ArrowLeftRight, Users, ChevronDown, Plane, Hotel, User, Mail, Phone } from "lucide-react";
+import { Search, ArrowLeftRight, Users, ChevronDown, Plane, Hotel, User, Mail, Phone, Armchair } from "lucide-react";
 import { useEnquirySubmit } from "@/hooks/useEnquiry";
 import FlatpickrInput from "@/components/FlatpickrInput";
 import AirportAutocomplete, { type Airport } from "@/components/AirportAutocomplete";
 import PhoneInput from "@/components/PhoneInput";
 import Swal from "sweetalert2";
-import CurrencySelector from "@/components/CurrencySelector";
 
 const CABIN_OPTIONS = [
   { value: "Economy", label: "Economy", desc: "Budget friendly" },
@@ -17,6 +16,48 @@ const CABIN_OPTIONS = [
 
 interface FlightSearchFormProps {
   compact?: boolean;
+}
+
+function CabinClassDropdown({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-card hover:border-primary/50 transition-all text-sm font-medium text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+      >
+        <Armchair className="w-4 h-4 text-primary" />
+        <span>{value}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl shadow-xl z-[70] w-[220px] py-1 animate-fade-in">
+          {CABIN_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => { onChange(opt.value); setOpen(false); }}
+              className={`w-full text-left px-4 py-2.5 hover:bg-muted/60 transition-colors ${value === opt.value ? "bg-primary/5" : ""}`}
+            >
+              <p className={`text-sm font-medium ${value === opt.value ? "text-primary" : "text-foreground"}`}>{opt.label}</p>
+              <p className="text-xs text-muted-foreground">{opt.desc}</p>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function FlightSearchForm({ compact = false }: FlightSearchFormProps) {
@@ -98,8 +139,14 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
     return true;
   };
 
-  const showSuccess = () => {
-    Swal.fire({ title: "Details Submitted Successfully", icon: "success", timer: 2000, showConfirmButton: false });
+  const showSuccess = (success) => {
+    // Swal.fire({ title: "Details Submitted Successfully", icon: "success", timer: 2000, showConfirmButton: false });
+ if (success) {
+ // navigate("/thankyou");
+
+  navigate("/thankyou", { state: { type: "Hotel" }});
+
+}
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -162,10 +209,12 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
     if (tripType === "multi-city") {
       enquiryData.message = multiLegs.map((l, i) => `Leg ${i + 1}: ${l.from} → ${l.to} on ${l.date}`).join(" | ");
     }
-    submit(enquiryData);
+const success = await submit(enquiryData);
 
-    // Navigate to loading page
-    navigate("/flight-search-loading");
+if (success) {
+  //navigate("/thankyou");
+  navigate("/thankyou", { state: { type: "Flight" }});
+}
   };
 
   const swapCities = () => {
@@ -182,6 +231,7 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
   const returnMinDate = departure
     ? (() => {
         const d = new Date(departure);
+        
         d.setDate(d.getDate() + 1);
         return d;
       })()
@@ -272,7 +322,7 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
                 Multi-City
               </button>
             </div>
-            <CurrencySelector />
+            <CabinClassDropdown value={cabinClass} onChange={setCabinClass} />
           </div>
 
           {tripType === "multi-city" ? (
@@ -454,28 +504,6 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
                         </div>
                       </div>
                     ))}
-                    <div className="pt-3 mt-1 border-t border-border">
-                      <p className="text-sm font-medium text-foreground mb-2">Flight Class</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {CABIN_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => setCabinClass(opt.value)}
-                            className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs font-medium transition-all text-left ${
-                              cabinClass === opt.value
-                                ? "border-primary bg-primary/5 text-primary"
-                                : "border-border text-foreground hover:border-primary/50 hover:bg-muted/40"
-                            }`}
-                          >
-                            <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${cabinClass === opt.value ? "border-primary" : "border-muted-foreground/40"}`}>
-                              {cabinClass === opt.value && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-                            </span>
-                            <span className="truncate">{opt.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                     <button type="button" onClick={() => setShowPassengers(false)} className="mt-3 w-full py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium">Done</button>
                   </div>
                 )}
@@ -504,28 +532,6 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
                       </div>
                     </div>
                   ))}
-                  <div className="pt-3 mt-1 border-t border-border">
-                    <p className="text-sm font-medium text-foreground mb-2">Flight Class</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {CABIN_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setCabinClass(opt.value)}
-                          className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs font-medium transition-all text-left ${
-                            cabinClass === opt.value
-                              ? "border-primary bg-primary/5 text-primary"
-                              : "border-border text-foreground hover:border-primary/50 hover:bg-muted/40"
-                          }`}
-                        >
-                          <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${cabinClass === opt.value ? "border-primary" : "border-muted-foreground/40"}`}>
-                            {cabinClass === opt.value && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-                          </span>
-                          <span className="truncate">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                   <button type="button" onClick={() => setShowPassengers(false)} className="mt-3 w-full py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium">Done</button>
                 </div>
               </div>
@@ -571,7 +577,7 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
               Swal.fire({ title: "Missing Information", text: Object.values(errs)[0], icon: "error", confirmButtonColor: "hsl(var(--primary))" });
               return;
             }
-            await submit({
+          const success =  await submit({
               type: "hotel",
               name: contactName.trim(),
               email: contactEmail.trim(),
@@ -582,7 +588,7 @@ export default function FlightSearchForm({ compact = false }: FlightSearchFormPr
               guests: hotelAdults + hotelChildren + hotelInfants,
               message: `Rooms: ${hotelRooms}, Adults: ${hotelAdults}, Children: ${hotelChildren}, Infants: ${hotelInfants}`,
             });
-            showSuccess();
+            showSuccess(success);
           }}
           className="w-full bg-white p-4"
         >

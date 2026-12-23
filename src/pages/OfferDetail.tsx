@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import Layout from "@/components/Layout";
+import Seo from "@/components/Seo";
 import NotFound from "./NotFound";
 import HeroBanner from "@/components/HeroBanner";
 import ContentSidebar from "@/components/ContentSidebar";
@@ -11,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tag, ExternalLink, Copy, Check, Flame } from "lucide-react";
 import { sanitizeHtml, stripHtml } from "@/lib/htmlUtils";
-
+import { offer_categories, offers } from "@/api/Index";
 
 type Offer = {
   id: string;
@@ -35,7 +34,6 @@ type RecentOffer = {
   image: string | null;
   created_at: string;
 };
-
 type OfferCategory = { id: string; name: string; slug: string; count: number };
 
 export default function OfferDetail() {
@@ -49,53 +47,78 @@ export default function OfferDetail() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const fetchAll = async () => {
-      setLoading(true);
-      setNotFound(false);
+  const fetchAll = async () => {
+    setLoading(true);
+    setNotFound(false);
 
-      const { data, error } = await supabase
-        .from("offers")
-        .select("*")
-        .eq("slug", slug ?? "")
-        .eq("status", "active")
-        .maybeSingle();
-
-      if (error || !data) {
+    try {
+      // ✅ 1. Get single offer (same as .select("*").eq().maybeSingle())
+      const offerRes = await fetch(
+        `${offers}?slug=${slug ?? ""}&status=active`
+      );
+      const offerJson = await offerRes.json();
+      const data = offerJson?.data?.[0]; // maybeSingle equivalent
+      console.log(data)
+      if (!data) {
         setNotFound(true);
         setLoading(false);
         return;
       }
+      setOffer({
+        ...data,
+        show_flight_form: data.show_flight_form ?? true,
+      });
 
-      setOffer({ ...data, show_flight_form: (data as any).show_flight_form ?? true });
+      // ✅ 2. Parallel API calls (same as Promise.all)
+      const [recentRes, catRes] = await Promise.all([
+        // 🔹 recent offers
+        fetch(
+          `${offers}?status=active&excludeId=${data.id}&fields=id,name,slug,image,created_at&sort=created_at&order=desc&limit=5&page=1`
+        ),
 
-      const [recentRes, catRes, allRes] = await Promise.all([
-        supabase
-          .from("offers")
-          .select("id,name,slug,image,created_at")
-          .eq("status", "active")
-          .neq("id", data.id)
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase.from("offer_categories").select("id,name,slug").order("name"),
-        supabase
-          .from("offers")
-          .select("id,category_id")
-          .eq("status", "active"),
+        // 🔹 categories (with select fields)
+        fetch(
+          `${offer_categories}?fields=id,name,slug&sort=name&order=asc`
+        ),
+
+       
       ]);
 
-      setRecentOffers(recentRes.data ?? []);
-      const allOffers = allRes.data ?? [];
-      setActiveCount(allOffers.length);
+     const recentJson = await recentRes.json();
+const catJson = await catRes.json();
 
-      const catCounts = (catRes.data ?? []).map((c) => ({
-        ...c,
-        count: allOffers.filter((o) => o.category_id === c.id).length,
-      }));
-      setCategories(catCounts);
-      setLoading(false);
-    };
-    fetchAll();
-  }, [slug]);
+const recentOffers = recentJson?.data ?? [];
+const categories = catJson?.data ?? [];
+
+setRecentOffers(recentOffers);
+
+// total offers count from API
+setActiveCount(
+  recentJson?.counts?.totalOffers || 0
+);
+
+const categoryMap: Record<string, number> = {};
+
+recentJson?.counts?.categories?.forEach((item: any) => {
+  categoryMap[item.category_id] = Number(item.count);
+});
+
+setCategories(
+  categories.map((cat: any) => ({
+    ...cat,
+    count: categoryMap[cat.id] || 0,
+  }))
+);
+    } catch (err) {
+      console.error(err);
+      setNotFound(true);
+    }
+
+    setLoading(false);
+  };
+
+  fetchAll();
+}, [slug]);
 
   const handleCopy = () => {
     if (offer?.coupon_code) {
@@ -109,7 +132,6 @@ export default function OfferDetail() {
 
   if (loading) {
     return (
-      <Layout>
         <div className="pt-20">
           <Skeleton className="w-full h-[340px] md:h-[420px]" />
           <div className="container-site py-12 grid grid-cols-1 lg:grid-cols-3 gap-10">
@@ -126,14 +148,14 @@ export default function OfferDetail() {
             </div>
           </div>
         </div>
-      </Layout>
     );
   }
 
   if (notFound || !offer) return <NotFound />;
 
   return (
-    <Layout title={offer.name} description={offer.short_description || undefined} ogImage={offer.image || undefined}>
+    <>
+    <Seo title={offer.name} description={offer.short_description || undefined} ogImage={offer.image || undefined}/>
       <HeroBanner
         title={offer.name}
         subtitle={offer.short_description}
@@ -247,6 +269,6 @@ export default function OfferDetail() {
         </div>
       </section>
 
-    </Layout>
+    </>
   );
 }

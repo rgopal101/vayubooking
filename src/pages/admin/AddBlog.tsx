@@ -3,5 +3,5 @@ import { BlogEditor } from "./Blogs";
 
 export default function AddBlog() {
   const navigate = useNavigate();
-  return <BlogEditor onDone={() => navigate("/admin/blogs")} />;
+  return <BlogEditor onDone={() => navigate("/control/blogs")} />;
 }

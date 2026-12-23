@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import Layout from "@/components/Layout";
+import Seo from "@/components/Seo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,9 +11,9 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { stripHtml } from "@/lib/htmlUtils";
+import { offer_categories ,offers as offer_Api } from "@/api/Index";
 
 const PAGE_SIZE = 9;
-
 type Offer = {
   id: string;
   name: string;
@@ -32,63 +31,102 @@ type RecentOffer = { id: string; name: string; slug: string; image: string | nul
 export default function OffersPage() {
   const { categorySlug } = useParams<{ categorySlug?: string }>();
   const queryCat = categorySlug || "";
-
+const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  total: 0,
+  limit: PAGE_SIZE,
+});
   const [allOffers, setAllOffers] = useState<Offer[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [recentOffers, setRecentOffers] = useState<RecentOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+const [totalOffersCount, setTotalOffersCount] = useState(0);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setPage(1);
+useEffect(() => {
+  if(page!==1){
+setPage(1);
+  }
+  
+}, [queryCat]);
+useEffect(() => {
+    let cancelled = false;
+  const fetchData = async () => {
+    setLoading(true);
 
-      const [catRes, offerRes, allOffersRes, recentRes] = await Promise.all([
-        supabase.from("offer_categories").select("id,name,slug").order("name"),
-        supabase
-          .from("offers")
-          .select("id,name,slug,image,short_description,created_at,category_id,coupon_code")
-          .eq("status", "active")
-          .order("created_at", { ascending: false }),
-        supabase.from("offers").select("id,category_id").eq("status", "active"),
-        supabase
-          .from("offers")
-          .select("id,name,slug,image,created_at")
-          .eq("status", "active")
-          .order("created_at", { ascending: false })
-          .limit(5),
-      ]);
+    try {
+      // categories first
+    const [catRes, recentOffersRes] = await Promise.all([
+  fetch(`${offer_categories}?fields=id,name,slug`),
+  fetch(
+    `${offer_Api}?status=active&limit=5&page=1`
+  ),
+]);
+ if (cancelled) return;
+const recentOffersJson = await recentOffersRes.json();
+setTotalOffersCount(
+  recentOffersJson?.counts?.totalOffers || 0
+);
+const catJson = await catRes.json();
 
-      const cats = catRes.data ?? [];
-      const offers = offerRes.data ?? [];
-      const all = allOffersRes.data ?? [];
+const cats = catJson.data || [];
 
-      setCategories(
-        cats.map((c) => ({
-          ...c,
-          count: all.filter((o) => o.category_id === c.id).length,
-        }))
+const categoryMap: Record<string, number> = {};
+
+recentOffersJson?.counts?.categories?.forEach((item: any) => {
+  categoryMap[item.category_id] = Number(item.count);
+});
+
+setCategories(
+  cats.map((cat: any) => ({
+    ...cat,
+    count: categoryMap[cat.id] || 0,
+  }))
+);
+
+      const activeCategory = cats.find(
+        (c: any) => c.slug === queryCat
       );
 
-      let activeCatId: string | null = null;
-      if (queryCat) {
-        const found = cats.find((c) => c.slug === queryCat);
-        if (found) activeCatId = found.id;
+      const activeCatId = activeCategory?.id || "";
+
+      // offers with pagination + category filter
+      const offerRes = await fetch(
+        `${offer_Api}?status=active&page=${page}&limit=${PAGE_SIZE}&sort=created_at&order=ASC${
+          activeCatId ? `&category_id=${activeCatId}` : ""
+        }`
+      );
+
+      const offerJson = await offerRes.json();
+
+      setAllOffers(offerJson.data || []);
+setRecentOffers(recentOffersJson.data || []);
+console.log(recentOffersJson)
+      setPagination(
+        offerJson.pagination || {
+          currentPage: 1,
+          totalPages: 1,
+          total: 0,
+        }
+      );
+    } catch (err) {
+      console.error(err);
+    }
+
+   finally {
+     if (!cancelled) {
+        setLoading(false);
       }
+    }
+  };
 
-      const filtered = activeCatId
-        ? offers.filter((o) => o.category_id === activeCatId)
-        : offers;
-
-      setAllOffers(filtered);
-      setRecentOffers(recentRes.data ?? []);
-      setLoading(false);
-    };
-    fetchData();
-  }, [queryCat]);
-
+  fetchData();
+   return () => {
+    cancelled = true;
+  };
+}, [page, queryCat]);
   const searched = useMemo(() => {
     if (!search.trim()) return allOffers;
     const q = search.toLowerCase();
@@ -98,10 +136,7 @@ export default function OffersPage() {
         (o.short_description ?? "").toLowerCase().includes(q)
     );
   }, [allOffers, search]);
-
-  const totalPages = Math.ceil(searched.length / PAGE_SIZE);
-  const paged = searched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
+const paged = searched;
   const handlePageChange = useCallback((p: number) => {
     setPage(p);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -122,7 +157,8 @@ export default function OffersPage() {
 
   if (loading) {
     return (
-      <Layout title="Offers | Vayubooking">
+      <>
+      <Seo title="Offers | Vayubooking"/>
         <div className="relative bg-gradient-to-br from-primary-dark via-primary to-secondary pt-28 pb-16">
           <div className="container-site text-center">
             <Skeleton className="h-10 w-48 mx-auto mb-4 bg-white/20" />
@@ -146,15 +182,16 @@ export default function OffersPage() {
             <Skeleton className="h-60 w-full rounded-2xl" />
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout
+    <>
+    <Seo
       title={activeCategoryName ? `${activeCategoryName} Offers | Vayubooking` : "Offers | Vayubooking"}
       description="Explore the best travel deals, discounts and exclusive offers from Vayubooking"
-    >
+    />
       {/* ─── Hero Section ─── */}
       <section className="relative overflow-hidden bg-brand-gradient pt-28 pb-20 md:pt-32 md:pb-24">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -193,7 +230,7 @@ export default function OffersPage() {
         <div className="container-site grid grid-cols-1 lg:grid-cols-3 gap-10">
           {/* ─── Offer Grid ─── */}
           <div className="lg:col-span-2">
-            {paged.length === 0 ? (
+            {!loading && paged.length === 0 ? (
               <div className="text-center py-20">
                 <FileX className="w-16 h-16 mx-auto text-muted-foreground/30 mb-4" />
                 <h3 className="text-lg font-bold text-foreground mb-2">No offers found</h3>
@@ -261,42 +298,76 @@ export default function OffersPage() {
                     );
                   })}
                 </div>
+{pagination.totalPages > 1 && (
+  <div className="flex items-center justify-center gap-2 mt-12 flex-wrap">
+    {/* Previous */}
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={pagination.currentPage === 1}
+      onClick={() => setPage(pagination.currentPage - 1)}
+      className="h-9 w-9 p-0"
+    >
+      <ChevronLeft className="w-4 h-4" />
+    </Button>
 
-                {/* ─── Pagination ─── */}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 mt-12">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-xl gap-1"
-                      disabled={page <= 1}
-                      onClick={() => handlePageChange(page - 1)}
-                    >
-                      <ChevronLeft className="w-4 h-4" /> Previous
-                    </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                      <Button
-                        key={p}
-                        variant={p === page ? "default" : "outline"}
-                        size="sm"
-                        className="rounded-xl w-9 h-9 p-0"
-                        onClick={() => handlePageChange(p)}
-                      >
-                        {p}
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-xl gap-1"
-                      disabled={page >= totalPages}
-                      onClick={() => handlePageChange(page + 1)}
-                    >
-                      Next <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                )}
-              </>
+    {/* Page Numbers */}
+    {(() => {
+      const pages: number[] = [];
+
+      let start = Math.max(1, pagination.currentPage - 2);
+      let end = Math.min(
+        pagination.totalPages,
+        pagination.currentPage + 2
+      );
+
+      if (pagination.currentPage <= 3) {
+        end = Math.min(5, pagination.totalPages);
+      }
+
+      if (pagination.currentPage >= pagination.totalPages - 2) {
+        start = Math.max(1, pagination.totalPages - 4);
+      }
+
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+
+      return pages.map((p) => (
+        <Button
+          key={p}
+          size="sm"
+          className={`w-9 h-9 p-0 transition-all ${
+            p === pagination.currentPage
+              ? "bg-primary text-white hover:bg-primary"
+              : ""
+          }`}
+          variant={
+            p === pagination.currentPage
+              ? "default"
+              : "outline"
+          }
+          onClick={() => setPage(p)}
+        >
+          {p}
+        </Button>
+      ));
+    })()}
+
+    {/* Next */}
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={
+        pagination.currentPage === pagination.totalPages
+      }
+      onClick={() => setPage(pagination.currentPage + 1)}
+      className="h-9 w-9 p-0"
+    >
+      <ChevronRight className="w-4 h-4" />
+    </Button>
+  </div>
+)}          </>
             )}
           </div>
 
@@ -349,7 +420,7 @@ export default function OffersPage() {
                       >
                         <span className="group-hover:translate-x-0.5 transition-transform">All Offers</span>
                         <span className="text-xs bg-muted text-muted-foreground rounded-full px-2 py-0.5 font-medium">
-                          {allOffers.length}
+                          {totalOffersCount}
                         </span>
                       </Link>
                     </li>
@@ -413,6 +484,6 @@ export default function OffersPage() {
           </aside>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

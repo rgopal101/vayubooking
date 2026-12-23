@@ -1,5 +1,4 @@
 import { useState } from "react";
-import Layout from "@/components/Layout";
 import HolidayEnquiryForm from "@/components/HolidayEnquiryForm";
 import { Star, MapPin, Clock, Users, Filter } from "lucide-react";
 import baliImg from "@/assets/dest-bali.jpg";
@@ -8,6 +7,7 @@ import santoriniImg from "@/assets/dest-santorini.jpg";
 import maldivesImg from "@/assets/dest-maldives.jpg";
 import thailandImg from "@/assets/dest-thailand.jpg";
 import singaporeImg from "@/assets/dest-singapore.jpg";
+import Seo from "@/components/Seo";
 
 const allPackages = [
   { id: 1, title: "Bali Honeymoon Special", img: baliImg, dest: "Bali, Indonesia", nights: 7, price: "₹85,000", rating: 4.9, reviews: 234, category: "honeymoon", includes: ["Flights", "5-Star Hotel", "Transfers", "Daily Breakfast"] },
@@ -34,10 +34,11 @@ export default function HolidaysPage() {
     : allPackages.filter((p) => p.category === activeFilter);
 
   return (
-    <Layout
+    <>
+    <Seo
       title="Holiday Packages | Vayubooking"
       description="Explore curated holiday packages to top destinations. Honeymoon, luxury, adventure and family tours. Best prices guaranteed."
-    >
+    />
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
@@ -147,6 +148,6 @@ export default function HolidaysPage() {
           </div>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

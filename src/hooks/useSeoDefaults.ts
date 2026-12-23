@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { site_setting } from "@/api/Index";
 
 const SEO_KEYS = [
   "default_meta_title", "default_meta_description", "default_meta_keywords",
@@ -20,10 +20,22 @@ export function useSeoDefaults() {
   useEffect(() => {
     if (cached) return;
     (async () => {
-      const { data } = await supabase
-        .from("site_settings")
-        .select("key, value")
-        .in("key", [...SEO_KEYS]);
+      const res = await fetch(
+  `${site_setting}/seo`,
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      keys: SEO_KEYS,
+    }),
+  }
+);
+
+const response = await res.json();
+
+const data = response.data;
       const map: Record<string, string> = {};
       data?.forEach((r) => { if (r.value) map[r.key] = r.value; });
       const result = {} as SeoDefaults;

@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Gift, ExternalLink, Pencil } from "lucide-react";
 import Swal from "sweetalert2";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
-
+import { offers as offer_api } from "@/api/Index";
 type Offer = {
   id: string; name: string; slug: string; coupon_code: string | null;
   status: string; created_at: string; offer_categories?: { name: string } | null;
@@ -14,19 +13,90 @@ export default function Offers() {
   const navigate = useNavigate();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(10);
+const [page, setPage] = useState(1);
+const [pagination, setPagination] = useState({
+  total: 0,
+  currentPage: 1,
+  totalPages: 1,
+  limit: 10,
+});
+const fetchOffers = async (
+  pageNumber = 1,
+  pageLimit = limit,
+  searchValue = search
+) => {
+  setLoading(true);
 
-  const fetchOffers = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("offers").select("*, offer_categories(name)").order("created_at", { ascending: false });
-    if (data) setOffers(data as any);
-    setLoading(false);
-  };
+  try {
+    let url = `${offer_api}?include=offer_categories(name)&sort=created_at&order=ASC`;
 
-  useEffect(() => { fetchOffers(); }, []);
+    if (searchValue.trim()) {
+      url += `&search=${encodeURIComponent(searchValue)}`;
+    } else {
+      url += `&page=${pageNumber}&limit=${pageLimit}`;
+    }
 
+    const res = await fetch(url);
+
+    const data = await res.json();
+
+    if (res.ok) {
+      setOffers(data.data || []);
+
+      if (data.pagination) {
+        setPagination(data.pagination);
+      } else {
+        setPagination((prev) => ({
+          ...prev,
+          currentPage: 1,
+          totalPages: 1,
+          total: data.total || data.data?.length || 0,
+        }));
+      }
+
+      setPage(pageNumber);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+
+  setLoading(false);
+};
+
+useEffect(() => {
+  fetchOffers(page, limit, search);
+}, [page, limit, search]);
   const handleDelete = async (id: string) => {
     const r = await Swal.fire({ title: "Delete Offer?", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (r.isConfirmed) { await supabase.from("offers").delete().eq("id", id); fetchOffers(); }
+    if (!r.isConfirmed) return;
+
+  try {
+    const res = await fetch(`${offer_api}/${id}`, {
+      method: "DELETE",
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error);
+
+    Swal.fire({
+      icon: "success",
+      title: "Deleted!",
+    });
+
+await fetchOffers(
+  page,
+  limit,
+  search
+);
+  } catch (err) {
+    Swal.fire({
+      icon: "error",
+      title: err.message || "Error",
+    });
+  }
   };
 
   const columns: Column<Offer>[] = [
@@ -38,9 +108,9 @@ export default function Offers() {
     )},
     { key: "actions", label: "Actions", render: (o) => (
       <div className="flex items-center justify-end gap-2">
-        <button onClick={() => navigate(`/admin/offers/edit/${o.id}`)} className="p-2 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"><Pencil className="w-4 h-4" /></button>
+        <button onClick={() => navigate(`/control/offers/edit/${o.id}`)} className="p-2 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"><Pencil className="w-4 h-4" /></button>
         {o.status === "active" && (
-          <a href={`/${o.slug}`} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors"><ExternalLink className="w-4 h-4" /></a>
+          <a href={`/offer/${o.slug}`} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors"><ExternalLink className="w-4 h-4" /></a>
         )}
         <button onClick={() => handleDelete(o.id)} className="p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"><Trash2 className="w-4 h-4" /></button>
       </div>
@@ -50,10 +120,36 @@ export default function Offers() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
+        <div>
         <h1 className="font-display text-2xl font-bold text-foreground">Offer List</h1>
-        <button onClick={() => navigate("/admin/offers/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add Offer</button>
+          <p className="text-sm text-muted-foreground mt-1">
+            {pagination.total} offers
+          </p>
+          </div>
+        <button onClick={() => navigate("/control/offers/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add Offer</button>
       </div>
-      <AdminDataTable data={offers} columns={columns} loading={loading} emptyIcon={<Gift className="w-12 h-12 mx-auto opacity-30" />} emptyText="No offers yet" searchPlaceholder="Search offers…" />
+<AdminDataTable
+  data={offers}
+  columns={columns}
+  loading={loading}
+  pagination={!search ? pagination : undefined}
+  searchValue={search}
+  onSearchChange={(value) => {
+    setPage(1);
+    setSearch(value);
+  }}
+  onPageChange={(newPage) => setPage(newPage)}
+  perPage={limit}
+  onPerPageChange={(newLimit) => {
+    setLimit(newLimit);
+    setPage(1);
+  }}
+  searchPlaceholder="Search offers..."
+  emptyIcon={<Gift className="w-12 h-12 mx-auto opacity-30" />}
+  emptyText="No offers yet"
+/>
+
+ 
     </div>
   );
 }

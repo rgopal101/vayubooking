@@ -1,13 +1,10 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, Phone, Plane, Palmtree, Hotel, CreditCard, Mail, ChevronDown, Headset, ArrowRight, UserCircle } from "lucide-react";
-import CurrencySelector from "@/components/CurrencySelector";
-import logoImg from "@/assets/logo.png";
-import { useMenus } from "@/hooks/useMenus";
+import { Menu, X, ChevronDown, Headset, UserCircle } from "lucide-react";
 import { getIconForUrl } from "@/lib/icons";
-import { useSettings } from "@/hooks/useSettings";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { profile } from "@/api/Index";
+
 
 // Fallback static links used when no "header" menu exists in DB
 const defaultNavLinks = [
@@ -18,25 +15,46 @@ const defaultNavLinks = [
   { label: "Contact", href: "/contact", iconName: "mail" },
 ];
 
-export default function Header() {
+export default function Header({settings,getMenuByLocation,getTopItems,getChildren}) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileName, setProfileName] = useState<string | null>(null);
   const location = useLocation();
-  const { getMenuByLocation, getTopItems, getChildren } = useMenus();
-  const { settings } = useSettings();
   const { user } = useAuth();
   const contactPhone = settings.contact_phone || "+1 888-269-9567";
+    const site_logo = settings.site_logo ;
 
-  useEffect(() => {
-    if (user) {
-      supabase.from("profiles").select("name, email").eq("user_id", user.id).single().then(({ data }) => {
-        setProfileName(data?.name || data?.email?.split("@")[0] || null);
-      });
-    } else {
+
+ useEffect(() => {
+  const fetchProfile = async () => {
+    if (!user) {
       setProfileName(null);
+      return;
     }
-  }, [user]);
+
+    try {
+      const res = await fetch(
+        `${profile}/by-user/${user.user_id}`
+      );
+
+      const result = await res.json();
+      if (result.success) {
+        setProfileName(
+          result.data.name ||
+          user.email?.split("@")[0] ||
+          null
+        );
+      }
+
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  fetchProfile();
+}, [user]);
+
+
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 20);
     window.addEventListener("scroll", onScroll);
@@ -73,7 +91,7 @@ export default function Header() {
         target: "_self",
         children: [] as { label: string; href: string; target: string; icon: any }[],
       }));
-
+ 
   return (
     <header
       className="fixed top-0 left-0 right-0 z-50 transition-all duration-500 bg-white shadow-md"
@@ -82,7 +100,7 @@ export default function Header() {
         <div className="flex items-center justify-between h-16 lg:h-20">
           {/* Logo */}
           <Link to="/" className="flex items-center flex-shrink-0">
-            <img src={logoImg} alt="Vayubooking - we for vayu!" className="h-11 md:h-12 lg:h-14 w-auto object-contain" />
+            <img src={site_logo} alt="Vayubooking - we for vayu!" className="h-11 md:h-12 lg:h-14 w-auto object-contain" />
           </Link>
 
           {/* Desktop Nav */}

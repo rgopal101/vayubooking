@@ -7,11 +7,12 @@ interface PhoneInputProps {
   onChange: (value: string) => void;
   onValidityChange?: (valid: boolean) => void;
   hasError?: boolean;
+  required?:boolean
 }
 
-export default function PhoneInput({ value, onChange, onValidityChange, hasError }: PhoneInputProps) {
+export default function PhoneInput({ value, onChange, onValidityChange, hasError,required }: PhoneInputProps) {
   return (
-    <div className={`phone-input-wrapper ${hasError ? "phone-input-error" : ""}`}>
+    <div className={`phone-input-wrapper  ${hasError ? "phone-input-error" : ""}`}>
       <IntlTelInput
         onChangeNumber={onChange}
         onChangeValidity={(valid) => onValidityChange?.(valid)}
@@ -32,8 +33,10 @@ export default function PhoneInput({ value, onChange, onValidityChange, hasError
         }}
         inputProps={{
           name: "phone",
+           required: required, 
+           id:"phone",
           placeholder: "Phone number",
-          className: "w-full h-full bg-transparent text-sm text-foreground focus:outline-none",
+          className: `w-full h-full bg-transparent text-sm text-foreground focus:outline-none`,
         }}
       />
     </div>

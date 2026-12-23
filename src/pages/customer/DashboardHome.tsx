@@ -1,30 +1,91 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { Ticket, Gift, Wallet, Copy, Star } from "lucide-react";
+import { Ticket, Gift, Wallet, Copy,HandCoins } from "lucide-react";
 import { toast } from "sonner";
-
+import { referral_transaction,profile as profile_Api, get_my_earning,booking } from "@/api/Index";
+import { useNavigate } from "react-router-dom";
 export default function DashboardHome() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<any>(null);
+  const [BookingCount, setBookingCount] = useState<any>(0);
+  const [currentBalance, setCurrentBalance] = useState(0);
   const [stats, setStats] = useState({ bookings: 0, referrals: 0 });
+  const navigate = useNavigate();
+useEffect(() => {
+  if (!user) return;
 
-  useEffect(() => {
-    if (!user) return;
-    const load = async () => {
-      const { data: p } = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
-      setProfile(p);
-      const { count: bCount } = await supabase.from("bookings").select("id", { count: "exact", head: true }).eq("user_id", user.id);
-      const { data: myProfile } = await supabase.from("profiles").select("id").eq("user_id", user.id).single();
-      let refCount = 0;
-      if (myProfile) {
-        const { count } = await supabase.from("referral_transactions").select("id", { count: "exact", head: true }).eq("referrer_id", myProfile.id);
-        refCount = count || 0;
+  const load = async () => {
+    try {
+
+      const profRes = await fetch(
+        `${profile_Api}/by-user/${user.user_id}`
+      );
+
+      const profData = await profRes.json();
+
+      if (!profRes.ok) {
+        toast.error(profData.message || "Failed to load profile");
+        return;
       }
-      setStats({ bookings: bCount || 0, referrals: refCount });
-    };
-    load();
-  }, [user]);
+
+      const p = profData.data;
+
+      setProfile(p);
+
+      const bookingRes = await fetch(get_my_earning, {
+          method: "POST",
+          headers: {
+  
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            client_id: user.crm_id,
+          }),
+        });
+    
+        const bookingData = await bookingRes.json();
+        setCurrentBalance(Number(bookingData.balance || 0));
+
+        const countRes = await fetch(booking, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          client_id: user.crm_id,
+        }),
+      });
+
+      const countData = await countRes.json();
+      setBookingCount(countData.count)
+
+      let refCount = 0;
+
+      if (p?.id) {
+        const refRes = await fetch(
+          `${referral_transaction}/by-id?referrer_id=${p.user_id}&referal_code=${p?.referral_code}`
+        );
+
+        const refData = await refRes.json();
+console.log(refData)
+        refCount = refData.total_referrals || 0;
+      }
+
+      setStats({
+        bookings:
+        //  bookData.count ||
+          0,
+        referrals: refCount,
+      });
+
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  load();
+
+}, [user]);
 
   const copyReferral = () => {
     if (profile?.referral_code) {
@@ -34,10 +95,10 @@ export default function DashboardHome() {
   };
 
   const cards = [
-    { label: "My Bookings", value: stats.bookings, icon: Ticket, color: "bg-primary/10 text-primary" },
-    { label: "Referrals", value: stats.referrals, icon: Gift, color: "bg-green-100 text-green-600" },
-    { label: "Wallet Balance", value: `₹${(profile as any)?.wallet_balance || 0}`, icon: Wallet, color: "bg-amber-100 text-amber-600" },
-    { label: "Loyalty Points", value: (profile as any)?.loyalty_points ?? 0, icon: Star, color: "bg-purple-100 text-purple-600" },
+    { label: "My Bookings",value: `${BookingCount}`, icon: Ticket, color: "bg-primary/10 text-primary", path: "/customer/dashboard/bookings",  },
+    { label: "Referrals", value: stats.referrals, icon: Gift, color: "bg-green-100 text-green-600",path: "/customer/dashboard/referrals",},
+    { label: "Wallet Balance/Earning", value: `$ ${currentBalance as any || 0}`, icon: Wallet, color: "bg-amber-100 text-amber-600", path: "/customer/dashboard/wallet", },
+    { label: "Withdrawal Request", icon: HandCoins, color: "bg-amber-100 text-amber-600", path: "/customer/dashboard/withdrawl", },
   ];
 
   return (
@@ -45,9 +106,13 @@ export default function DashboardHome() {
       <h1 className="font-display text-2xl font-bold text-foreground mb-1">Welcome, {profile?.name || "User"}!</h1>
       <p className="text-sm text-muted-foreground mb-6">Here's your account overview</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8">
         {cards.map(c => (
-          <div key={c.label} className="bg-card border border-border rounded-2xl p-5 flex items-center gap-4">
+          <div   onClick={() => c.path && navigate(c.path)} key={c.label} className={`bg-card border border-border rounded-2xl p-5 flex items-center gap-4 ${
+      c.path
+        ? "cursor-pointer hover:shadow-md hover:-translate-y-1 transition-all"
+        : ""
+    }`}>
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${c.color}`}>
               <c.icon className="w-6 h-6" />
             </div>

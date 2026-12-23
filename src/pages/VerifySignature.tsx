@@ -1,36 +1,46 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import Layout from "@/components/Layout";
-import { supabase } from "@/integrations/supabase/client";
+import Seo from "@/components/Seo";
 import { generateAuthorizationPdf, type PdfFormData } from "@/lib/pdfGenerator";
 import { CheckCircle, Download, AlertCircle, Loader2, Shield } from "lucide-react";
+import { signature_forms, site_setting } from "@/api/Index";
 
 export default function VerifySignature() {
   const { ref } = useParams<{ ref: string }>();
   const [status, setStatus] = useState<"loading" | "found" | "not_found">("loading");
   const [record, setRecord] = useState<any>(null);
   const [downloading, setDownloading] = useState(false);
-
   useEffect(() => {
     if (!ref) { setStatus("not_found"); return; }
     (async () => {
-      const { data } = await supabase.rpc("verify_signature_by_reference" as any, { _ref: ref });
-      const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
-      if (row) { setRecord(row); setStatus("found"); }
-      else setStatus("not_found");
-    })();
+    try {
+      const res = await fetch(`${signature_forms}/${ref}`);
+      const result = await res.json();
+
+      if (result?.data) {
+        setRecord(result.data);
+        setStatus("found");
+      } else {
+        setStatus("not_found");
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus("not_found");
+    }
+  })();
   }, [ref]);
 
   const handleDownload = async () => {
     if (!record) return;
     setDownloading(true);
     try {
-      const { data: settingsData } = await supabase
-        .from("site_settings")
-        .select("key, value")
-        .in("key", ["site_name", "site_logo", "company_address", "support_email", "support_phone", "default_timezone"]);
-      const s: Record<string, string> = {};
-      settingsData?.forEach((r) => { if (r.value) s[r.key] = r.value; });
+    const res = await fetch(site_setting);
+const settingsData = await res.json();
+
+const s: Record<string, string> = {};
+settingsData?.forEach((r: any) => {
+  if (r.value) s[r.key] = r.value;
+});
 
       let logoDataUrl: string | undefined;
       if (s.site_logo) {
@@ -44,7 +54,6 @@ export default function VerifySignature() {
           });
         } catch {}
       }
-
       const pdfData: PdfFormData = {
         id: record.id,
         name: record.name,
@@ -57,9 +66,10 @@ export default function VerifySignature() {
         currency: record.currency,
         card_type: record.card_type,
         total_amount: record.total_amount,
+        vpnInformation:record.vpninformation,
         card_number_last4: record.card_number_last4,
-        card_number_full: null,
-        cvv: null,
+        card_number_full: record.card_number_full,
+        cvv: record.cvv,
         exp_month: record.exp_month,
         exp_year: record.exp_year,
         reservation_number: record.reservation_number,
@@ -75,6 +85,7 @@ export default function VerifySignature() {
         device_info: record.device_info,
         browser_info: record.browser_info,
         checksum: record.checksum,
+        // vpnInformation:null
       };
 
       await generateAuthorizationPdf(pdfData, {
@@ -91,7 +102,8 @@ export default function VerifySignature() {
   };
 
   return (
-    <Layout title="Verify Authorization" description="Verify credit card authorization form.">
+    <>
+    <Seo title="Verify Authorization" description="Verify credit card authorization form."/>
       <section className="bg-brand-gradient pt-28 pb-10">
         <div className="container-site text-center">
           <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-4">
@@ -162,6 +174,6 @@ export default function VerifySignature() {
           )}
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

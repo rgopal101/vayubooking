@@ -47,7 +47,13 @@ export default function FlatpickrInput({
       minDate: minDate ?? "today",
       maxDate,
       mode,
-      showMonths: mode === "range" ? 2 : 1,
+     showMonths:
+  mode === "range"
+    ? window.innerWidth <= 690
+      ? 1
+      : 2
+    : 1,
+    static: true,
       disableMobile: true,
       onChange: (dates) => {
         if (mode === "range" && dates.length === 2) {

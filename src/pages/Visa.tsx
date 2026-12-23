@@ -1,7 +1,6 @@
-import Layout from "@/components/Layout";
 import VisaEnquiryForm from "@/components/VisaEnquiryForm";
 import { CreditCard, CheckCircle, Clock, FileText, Globe } from "lucide-react";
-
+import Seo from "@/components/Seo";
 const countries = [
   { name: "United Arab Emirates", flag: "🇦🇪", type: "Tourist", duration: "30–90 days", processing: "3–5 days" },
   { name: "United States", flag: "🇺🇸", type: "Tourist (B2)", duration: "Up to 10 years", processing: "15–60 days" },
@@ -27,10 +26,11 @@ const steps = [
 
 export default function VisaPage() {
   return (
-    <Layout
+    <>
+    <Seo
       title="Visa Services | Vayubooking"
       description="Expert visa assistance for 50+ countries. Tourist, business, student visas with fast processing and guaranteed results."
-    >
+    />
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
@@ -141,6 +141,6 @@ export default function VisaPage() {
           </div>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

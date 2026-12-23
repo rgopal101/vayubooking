@@ -1,29 +1,47 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { Mail, ArrowLeft } from "lucide-react";
-import logoImg from "@/assets/logo.png";
 import { toast } from "sonner";
+import { forget_password } from "@/api/Index";
+import { useSettings } from "@/hooks/useSettings";
 
 export default function CustomerForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+ const { settings } = useSettings();
+  const site_logo = settings.site_logo ;
+ const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/customer/reset-password`,
+  try {
+    const res = await fetch(forget_password, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: email.trim() }),
     });
+
+    const data = await res.json();
+
     setLoading(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
-      setSent(true);
-      toast.success("Password reset email sent!");
+
+    if (!res.ok) {
+      toast.error(data.message || "Failed to send reset link");
+      return;
     }
-  };
+
+    setSent(true);
+    toast.success("Password reset email sent!");
+
+  } catch (err) {
+    setLoading(false);
+    toast.error("Something went wrong");
+  }
+};
+  
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -31,7 +49,7 @@ export default function CustomerForgotPassword() {
       <div className="w-full max-w-md">
         <div className="bg-card border border-border rounded-2xl shadow-lg overflow-hidden">
           <div className="bg-brand-gradient px-8 py-6 text-center">
-            <Link to="/"><img src={logoImg} alt="Vayubooking" className="h-10 w-auto object-contain mx-auto mb-3 brightness-0 invert" /></Link>
+            <Link to="/"><img src={site_logo} alt="Vayubooking" className="h-10 w-auto object-contain mx-auto mb-3 brightness-0 invert" /></Link>
             <h1 className="font-display text-xl font-bold text-white">Forgot Password</h1>
             <p className="text-white/70 text-sm mt-1">We'll send you a reset link</p>
           </div>

@@ -1,47 +1,60 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { enquiries_count,dashboard_stats, signature_forms, enquiries,profile } from "@/api/Index";
 import {
-  Users, Clock, FileCheck, CheckCircle, ArrowRight,
-  FileText, TrendingUp, Calendar, Activity, FileSignature, MessageSquare
+   Clock, CheckCircle, ArrowRight,
+  TrendingUp, Calendar, Activity, FileSignature, MessageSquare
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+
 
 type Stats = { total: number; new: number; reviewed: number; approved: number };
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [sigStats, setSigStats] = useState<Stats>({ total: 0, new: 0, reviewed: 0, approved: 0 });
   const [leadCount, setLeadCount] = useState(0);
   const [todayCount, setTodayCount] = useState(0);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchData = async () => {
+const { user } = useAuth();
+ useEffect(() => {
+  const fetchData = async () => {
+    try {
       setLoading(true);
+
       const [sigRes, leadRes] = await Promise.all([
-        supabase.from("signature_forms").select("id, status, created_at"),
-        supabase.from("enquiries").select("id", { count: "exact", head: true }),
+        fetch(`${signature_forms}?select=id,status,created_at`),
+        fetch(`${enquiries}?count=true`),
       ]);
 
-      if (sigRes.data) {
-        const all = sigRes.data;
-        setSigStats({
-          total: all.length,
-          new: all.filter(f => f.status === "new").length,
-          reviewed: all.filter(f => f.status === "reviewed").length,
-          approved: all.filter(f => f.status === "approved").length,
-        });
-        const today = new Date().toISOString().slice(0, 10);
-        setTodayCount(all.filter(f => f.created_at.slice(0, 10) === today).length);
-      }
+      const sigData = await sigRes.json();
+      const leadData = await leadRes.json();
+console.log(leadData)
+      const all = sigData.data || [];
 
-      setLeadCount(leadRes.count ?? 0);
+      setSigStats({
+        total: all.length,
+        new: all.filter(f => f.status === "new").length,
+        reviewed: all.filter(f => f.status === "reviewed").length,
+        approved: all.filter(f => f.status === "approved").length,
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+
+      setTodayCount(
+        all.filter(f => f.created_at?.slice(0, 10) === today).length
+      );
+
+      setLeadCount(leadData.count ?? 0);
+    } catch (err) {
+      console.error(err);
+    } finally {
       setLoading(false);
-    };
-    fetchData();
-  }, []);
+    }
+  };
+
+  fetchData();
+}, [])
 
   if (loading) {
     return (
@@ -55,7 +68,7 @@ export default function Dashboard() {
     <div>
       <div className="mb-8">
         <h1 className="font-display text-2xl md:text-3xl font-bold text-foreground">
-          Welcome back!
+          Welcome back{user?.email ? `, ${user.email.split("@")[0]}` : ""}!
         </h1>
         <p className="text-muted-foreground text-sm mt-1">Here's an overview of your website.</p>
       </div>
@@ -79,7 +92,8 @@ export default function Dashboard() {
       </div>
 
       {/* Quick actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className
+      ="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -122,14 +136,14 @@ export default function Dashboard() {
           </div>
           <div className="space-y-2">
             <button
-              onClick={() => navigate("/admin/signatures")}
+              onClick={() => navigate("/control/signatures")}
               className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-primary/10 text-sm font-medium text-foreground hover:text-primary transition-colors group"
             >
               <span className="flex items-center gap-2"><FileSignature className="w-4 h-4" /> Signatures</span>
               <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
             </button>
             <button
-              onClick={() => navigate("/admin/leads")}
+              onClick={() => navigate("/control/leads")}
               className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-primary/10 text-sm font-medium text-foreground hover:text-primary transition-colors group"
             >
               <span className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Leads</span>

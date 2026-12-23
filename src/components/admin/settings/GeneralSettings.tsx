@@ -76,6 +76,7 @@ export default function GeneralSettings({ settings, onSave }: Props) {
     });
     setSaving(false);
   };
+    console.log(settings.addresses_json)
 
   return (
     <div className="bg-card border border-border rounded-2xl p-6 space-y-5">

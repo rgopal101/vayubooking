@@ -1,13 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import Layout from "@/components/Layout";
-import { Plane, Clock, ArrowRight, Filter, ChevronDown, ChevronUp, Luggage, Shield, Loader2, SlidersHorizontal, X, Phone, Headset, ArrowRightCircle, Flame, Zap, Star, Users } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { Plane, ArrowRight, Filter, ChevronDown, ChevronUp, Luggage, Shield, Loader2, SlidersHorizontal, X, Phone, Headset, ArrowRightCircle, Flame, Zap, Star, Users } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
-import { Badge } from "@/components/ui/badge";
 import { useSettings } from "@/hooks/useSettings";
+import { generate_flights } from "@/api/Index";
 import { useCurrency } from "@/components/CurrencySelector";
 import CurrencySelector from "@/components/CurrencySelector";
+import Seo from "@/components/Seo";
 
 interface Flight {
   id: string;
@@ -82,8 +81,19 @@ const AIRLINE_COLORS: Record<string, string> = {
   QP: "hsl(30, 90%, 55%)",
 };
 
-function getAirlineColor(code: string): string {
-  return AIRLINE_COLORS[code] || `hsl(${(code.charCodeAt(0) * 37 + (code.charCodeAt(1) || 0) * 53) % 360}, 60%, 45%)`;
+function getAirlineColor(code?: string): string {
+  // fallback color if code is missing
+  if (!code || code.length === 0) {
+    return "hsl(220, 60%, 45%)";
+  }
+
+  return (
+    AIRLINE_COLORS[code] ||
+    `hsl(${
+      (code.charCodeAt(0) * 37 +
+        (code.charCodeAt(1) || 0) * 53) % 360
+    }, 60%, 45%)`
+  );
 }
 
 function parseDurationMinutes(dur: string): number {
@@ -134,8 +144,7 @@ export default function FlightResults() {
   const [searchData, setSearchData] = useState<SearchData | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>("best");
   const [showFilters, setShowFilters] = useState(false);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
+  const [isFallback, setIsFallback] = useState(false);
 
   // Filters
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 200000]);
@@ -143,7 +152,6 @@ export default function FlightResults() {
   const [stopsFilter, setStopsFilter] = useState<number[]>([]);
   const [airlinesFilter, setAirlinesFilter] = useState<string[]>([]);
   const [departureTimeFilter, setDepartureTimeFilter] = useState<string[]>([]);
-
   const { formatPrice: currencyFormatPrice, selected: selectedCurrency } = useCurrency();
 
   const updatePriceBounds = useCallback((flightData: Flight[]) => {
@@ -155,68 +163,140 @@ export default function FlightResults() {
     }
   }, []);
 
-  // Redirect countdown when API error occurs
-  useEffect(() => {
-    if (redirectCountdown === null) return;
-    if (redirectCountdown <= 0) {
-      navigate("/contact", { replace: true });
-      return;
+  const generateFallbackFlights = useCallback((data: SearchData): Flight[] => {
+    const airlines = [
+      { name: "Air India", code: "AI", type: "full" },
+      { name: "Emirates", code: "EK", type: "premium" },
+      { name: "United Airlines", code: "UA", type: "full" },
+      { name: "Delta Air Lines", code: "DL", type: "full" },
+      { name: "British Airways", code: "BA", type: "full" },
+      { name: "Lufthansa", code: "LH", type: "full" },
+      { name: "Qatar Airways", code: "QR", type: "premium" },
+      { name: "Singapore Airlines", code: "SQ", type: "premium" },
+      { name: "Turkish Airlines", code: "TK", type: "full" },
+      { name: "IndiGo", code: "6E", type: "lcc" },
+      { name: "Air Canada", code: "AC", type: "full" },
+      { name: "Vistara", code: "UK", type: "full" },
+    ];
+    const times = ["01:30","05:15","06:45","08:20","09:50","11:10","13:00","14:30","16:15","18:00","20:30","22:45"];
+    const durations = [510,615,765,860,1010,550,660,810,915,465,1040,1140];
+    const arrTimes = ["14:00","18:30","22:00","05:40","08:10","22:20","02:00","06:00","09:30","03:45","15:50","19:45"];
+    const aircraft = ["Boeing 777-300ER","Airbus A380-800","Boeing 787-9","Airbus A350-900","Boeing 737 MAX 8","Airbus A321neo"];
+    const stops = [0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0];
+    const stopAirports = [null,null,"DXB","LHR",null,"DOH",null,"IST","FRA",null,"SIN",null];
+    const stopCities = [null,null,"Dubai","London",null,"Doha",null,"Istanbul","Frankfurt",null,"Singapore",null];
+    const layovers = [null,null,"2h 15m","3h 00m",null,"1h 45m",null,"2h 30m","2h 00m",null,"3h 15m",null];
+
+    const cabin = data.cabin_class?.toLowerCase() || "economy";
+    const priceMultiplier = cabin.includes("business") ? 3.5 : cabin.includes("first") ? 6 : 1;
+    const basePrices = [320,450,380,520,610,490,350,580,420,190,680,550];
+
+    const result = airlines.map((al, i) => ({
+      id: `fallback-${i}`,
+      airline: al.name,
+      airline_code: al.code,
+      airline_type: al.type,
+      flight_number: `${al.code}-${1000 + Math.floor(Math.random() * 9000)}`,
+      departure_time: times[i],
+      arrival_time: arrTimes[i],
+      next_day_arrival: false,
+      duration: `${Math.floor(durations[i] / 60)}h ${durations[i] % 60}m`,
+      duration_minutes: durations[i],
+      stops: stops[i],
+      stop_airport: stopAirports[i],
+      stop_city: stopCities[i],
+      layover_duration: layovers[i],
+      price: Math.round(basePrices[i] * priceMultiplier),
+      refundable: i % 3 === 0,
+      cabin_baggage: "7 kg",
+      checkin_baggage: cabin.includes("economy") ? "23 kg" : "32 kg",
+      aircraft: aircraft[i % aircraft.length],
+      seats_left: Math.random() < 0.3 ? Math.floor(Math.random() * 5) + 1 : null,
+      tags: [] as string[],
+    }));
+
+    result.sort((a, b) => a.price - b.price);
+    if (result[0]) result[0].tags.push("Cheapest");
+    const fastest = [...result].sort((a, b) => a.duration_minutes - b.duration_minutes)[0];
+    if (fastest) fastest.tags.push("Fastest");
+
+    return result;
+  }, []);
+
+const fetchFlights = useCallback(async (data: SearchData) => {
+  setLoading(true);
+  setIsFallback(false);
+
+  // ✅ Check cache first
+  const cacheKey = getCacheKey(data);
+  const cached = getCachedFlights(cacheKey);
+
+  if (cached) {
+    setFlights(cached);
+    updatePriceBounds(cached);
+    setLoading(false);
+    return;
+  }
+
+  try {
+    const res = await fetch(generate_flights, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from_city: data.from_city,
+        to_city: data.to_city,
+        from_iata: data.from_iata,
+        to_iata: data.to_iata,
+        departure_date: data.departure_date,
+        return_date: data.return_date,
+        adults: data.adults,
+        children: data.children,
+        infants: data.infants,
+        cabin_class: data.cabin_class,
+        trip_type: data.trip_type,
+      }),
+    });
+
+    // ✅ Parse response safely
+    const result = await res.json();
+
+    // ✅ Handle API errors
+    if (!res.ok || !result.success) {
+      throw new Error(result?.message || "Failed to fetch flights");
     }
-    const timer = setTimeout(() => setRedirectCountdown(redirectCountdown - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [redirectCountdown, navigate]);
 
-  const fetchFlights = useCallback(async (data: SearchData) => {
-    setLoading(true);
-    setApiError(null);
+    const flightData = result?.flights || [];
 
-    // Check cache first
-    const cacheKey = getCacheKey(data);
-    const cached = getCachedFlights(cacheKey);
-    if (cached) {
-      setFlights(cached);
-      updatePriceBounds(cached);
-      setLoading(false);
-      return;
+    // ✅ Empty flights check
+    if (flightData.length === 0) {
+      throw new Error("No flights found");
     }
 
-    try {
-      const { data: result, error: fnError } = await supabase.functions.invoke("generate-flights", {
-        body: {
-          from_city: data.from_city,
-          to_city: data.to_city,
-          from_iata: data.from_iata,
-          to_iata: data.to_iata,
-          departure_date: data.departure_date,
-          return_date: data.return_date,
-          adults: data.adults,
-          children: data.children,
-          infants: data.infants,
-          cabin_class: data.cabin_class,
-          trip_type: data.trip_type,
-        },
-      });
+    // ✅ Update state
+    setFlights(flightData);
 
-      if (fnError) throw fnError;
-      if (result?.error) throw new Error(result.message || result.error);
+    updatePriceBounds(flightData);
 
-      const flightData = result?.flights || [];
-      if (flightData.length === 0) {
-        throw new Error("No flights available for this route.");
-      }
-      setFlights(flightData);
-      updatePriceBounds(flightData);
-      setCachedFlights(cacheKey, flightData);
-    } catch (err: any) {
-      console.error("Error fetching flights:", err);
-      setApiError(
-        "Due to some technical issue, we are not able to show flight results at the moment. Please contact support for assistance."
-      );
-      setRedirectCountdown(5);
-    } finally {
-      setLoading(false);
-    }
-  }, [updatePriceBounds]);
+    // ✅ Save cache
+    setCachedFlights(cacheKey, flightData);
+
+  } catch (err) {
+    console.error("Error fetching flights:", err);
+
+    // ✅ Fallback flights
+    const fallback = generateFallbackFlights(data);
+
+    setFlights(fallback);
+
+    setIsFallback(true);
+
+    updatePriceBounds(fallback);
+  } finally {
+    setLoading(false);
+  }
+}, [updatePriceBounds, generateFallbackFlights]);
 
   useEffect(() => {
     const raw = sessionStorage.getItem("flight_search");
@@ -296,7 +376,8 @@ export default function FlightResults() {
   if (!searchData) return null;
 
   return (
-    <Layout title={`Flights ${searchData.from_iata} → ${searchData.to_iata} | Vayubooking`} description="Search results for flights">
+    <>
+    <Seo title={`Flights ${searchData.from_iata} → ${searchData.to_iata} | Vayu Travels`} description="Search results for flights"/>
       {/* Top bar */}
       <div className="bg-brand-gradient pt-24 pb-4">
         <div className="container-site">
@@ -339,7 +420,7 @@ export default function FlightResults() {
               </button>
               {([
                 { key: "best" as SortOption, label: "Best", sub: null },
-                { key: "price" as SortOption, label: "Cheapest", sub: cheapestPrice ? formatPrice(cheapestPrice) : null },
+                { key: "price" as SortOption, label: "Cheapest", sub: cheapestPrice ? `$${cheapestPrice}` : null },
                 { key: "duration" as SortOption, label: "Fastest", sub: fastestDuration },
                 { key: "departure" as SortOption, label: "Earliest", sub: null },
               ]).map(opt => (
@@ -394,7 +475,8 @@ export default function FlightResults() {
                 </div>
 
                 {/* Price */}
-                <div className="mb-6">
+                {!isFallback && (
+                  <div className="mb-6">
                     <h4 className="text-sm font-semibold text-foreground mb-3">Price Range</h4>
                     <Slider
                       min={0}
@@ -409,6 +491,7 @@ export default function FlightResults() {
                       <span>{formatPrice(priceRange[1])}</span>
                     </div>
                   </div>
+                )}
 
                 {/* Stops */}
                 <div className="mb-6">
@@ -506,25 +589,6 @@ export default function FlightResults() {
                   <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
                   <p className="text-muted-foreground font-medium">Loading flight results...</p>
                 </div>
-              ) : apiError ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center mb-6">
-                    <Plane className="w-10 h-10 text-destructive" />
-                  </div>
-                  <h3 className="font-display font-bold text-foreground text-xl mb-3">Unable to Load Flights</h3>
-                  <p className="text-muted-foreground text-sm max-w-md mb-6">{apiError}</p>
-                  {redirectCountdown !== null && (
-                    <p className="text-muted-foreground text-sm">
-                      Redirecting to support page in <span className="font-bold text-primary">{redirectCountdown}</span> seconds...
-                    </p>
-                  )}
-                  <button
-                    onClick={() => navigate("/contact", { replace: true })}
-                    className="mt-4 btn-cta px-6 py-3 rounded-xl font-semibold"
-                  >
-                    Contact Support Now
-                  </button>
-                </div>
               ) : sortedFlights.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
                   <Plane className="w-12 h-12 text-muted-foreground mb-4" />
@@ -533,9 +597,35 @@ export default function FlightResults() {
                 </div>
               ) : (
                 <div className="space-y-3">
+                  {isFallback && (
+                    <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 md:p-5 mb-4">
+                      <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center flex-shrink-0">
+                            <Phone className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-amber-900 dark:text-amber-200 text-sm">Call Us for Exact Pricing & Best Deals</p>
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-0.5">Contact our agents for the best fares and availability!</p>
+                          </div>
+                        </div>
+                        {settings.contact_phone && (
+                          <a
+                            href={`tel:${settings.contact_phone.replace(/\s/g, "")}`}
+                            className="flex-shrink-0 inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold px-5 py-2.5 rounded-xl transition-colors text-sm"
+                          >
+                            <Phone className="w-4 h-4" />
+                            {settings.contact_phone}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {sortedFlights.map((flight, idx) => (
                     <FlightCard key={flight.id} flight={flight} searchData={searchData} index={idx} phone={settings.contact_phone || ""} formatPrice={currencyFormatPrice} />
-                  ))}
+
+))}
 
                   {/* Premium Support Bar */}
                   {settings.contact_phone && (
@@ -572,7 +662,7 @@ export default function FlightResults() {
           </div>
         </div>
       </div>
-    </Layout>
+    </>
   );
 }
 

@@ -4,7 +4,6 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Image as ImageIcon, X, Search, Globe, BarChart3, Share2, Code, FileText } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface Props {
@@ -43,21 +42,51 @@ export default function SeoSettings({ settings, onSave, refetch }: Props) {
 
   const set = (key: string, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  const handleUpload = async (file: File, path: string, key: string) => {
+const handleUpload = async (
+  file: File,
+  path: string,
+  key: string
+) => {
+  try {
+
     setUploading(true);
-    const ext = file.name.split(".").pop();
-    const filePath = `${path}.${ext}`;
-    const { error } = await supabase.storage.from("site-assets").upload(filePath, file, { upsert: true });
-    if (error) {
-      toast.error("Upload failed");
-      setUploading(false);
-      return;
+
+    const formData = new FormData();
+
+    formData.append("image", file);
+
+    formData.append("path", path);
+
+    const response = await fetch(
+      "http://localhost:5000/api/upload",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Upload failed"
+      );
     }
-    const { data } = supabase.storage.from("site-assets").getPublicUrl(filePath);
-    set(key, data.publicUrl + "?t=" + Date.now());
-    setUploading(false);
+
+    set(key, data.url);
+
     toast.success("Image uploaded");
-  };
+
+  } catch (error: any) {
+
+    toast.error(error.message);
+
+  } finally {
+
+    setUploading(false);
+
+  }
+};
 
   const handleSave = async () => {
     setSaving(true);

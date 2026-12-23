@@ -1,10 +1,8 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Phone, Mail, MapPin, Facebook, Twitter, Instagram, Youtube, Linkedin, MessageCircle, Plus, Minus, CreditCard, type LucideIcon } from "lucide-react";
-import logoImg from "@/assets/logo.png";
+import { Phone, Mail, MapPin, Facebook, Twitter, Instagram, Youtube, Linkedin, MessageCircle, Plus, Minus, CreditCard, type LucideIcon,Star } from "lucide-react";
 import { useMenus } from "@/hooks/useMenus";
 import { getIconForUrl } from "@/lib/icons";
-import { useSettings } from "@/hooks/useSettings";
 
 const defaultQuickLinks = [
   { label: "Flights", href: "/flights" },
@@ -58,15 +56,68 @@ const SOCIAL_CONFIG: { key: string; icon: LucideIcon; label: string }[] = [
   { key: "social_linkedin", icon: Linkedin, label: "LinkedIn" },
   { key: "social_youtube", icon: Youtube, label: "YouTube" },
   { key: "social_whatsapp", icon: MessageCircle, label: "WhatsApp" },
+  { key: "social_trustpilot", icon: Star, label: "Trustpilot" },
 ];
 
-function parseAddresses(raw: string, fallback: string): { label: string; address: string; map_url: string }[] {
+function parseAddresses(
+  raw: string,
+  fallback: string
+): { label: string; address: string; map_url: string }[] {
+  let addresses: {
+    label: string;
+    address: string;
+    map_url: string;
+  }[] = [];
+
   try {
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0 && parsed.some((a: any) => a.address)) return parsed;
-  } catch {}
-  return [{ label: "", address: fallback, map_url: "" }];
+    // ✅ If array
+    if (Array.isArray(parsed)) {
+      addresses = parsed
+        .filter(
+          (item) =>
+            item &&
+            typeof item === "object" &&
+            item.address &&
+            item.address.trim() !== ""
+        )
+        .map((item) => ({
+          label: item.label || "Office",
+          address: item.address,
+          map_url: item.map_url || "",
+        }));
+    }
+
+    // ✅ If single object
+    else if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.address
+    ) {
+      addresses = [
+        {
+          label: parsed.label || "Office",
+          address: parsed.address,
+          map_url: parsed.map_url || "",
+        },
+      ];
+    }
+  } catch (err) {
+    console.error("Address parse error:", err);
+  }
+
+  // ✅ Add fallback only if not already exists
+  if (
+    fallback &&
+    fallback.trim() !== "" &&
+    !addresses.some((a) => a.address === fallback)
+  ) 
+
+  console.log("PARSED ADDRESSES:", addresses);
+
+  return addresses;
 }
+
 
 function FooterLinkColumn({ title, links, colSpan = "lg:col-span-2" }: { title: string; links: FooterLink[]; colSpan?: string }) {
   const [open, setOpen] = useState(false);
@@ -121,18 +172,22 @@ function FooterLinkColumn({ title, links, colSpan = "lg:col-span-2" }: { title: 
   );
 }
 
-export default function Footer() {
+export default function Footer({settings,loading}) {
   const { getMenuByLocation, getTopItems } = useMenus();
-  const { settings } = useSettings();
   const contactPhone = settings.contact_phone || "+91 12345 67890";
   const contactEmail = settings.contact_email || "info@vayubooking.com";
+  const site_logo = settings.site_logo ;
   const fallbackAddress = settings.contact_address || "123, Travel Tower, Connaught Place, New Delhi - 110001, India";
-  const addresses = parseAddresses(settings.addresses_json || "[]", fallbackAddress);
+const addresses = parseAddresses(
+  settings.addresses_json || "[]",
+  settings.contact_address || ""
+);
+  
 
   const socialLinks = SOCIAL_CONFIG.filter(
     (s) => settings[s.key + "_enabled"] !== "false" && settings[s.key]
   ).map((s) => ({ icon: s.icon, href: settings[s.key], label: s.label }));
-
+ console.log("socialLinks",socialLinks);
   const quickLinks = buildLinks(getMenuByLocation("footer"), getTopItems, defaultQuickLinks, true);
   const supportLinks = buildLinks(getMenuByLocation("footer_support"), getTopItems, defaultSupportLinks,true);
   const importantLinks = buildLinks(getMenuByLocation("footer_important"), getTopItems, defaultImportantLinks,true);
@@ -140,6 +195,8 @@ export default function Footer() {
   return (
     <footer className="relative bg-primary text-primary-foreground overflow-hidden">
       {/* Top accent bar */}
+
+
       <div className="h-1 bg-gradient-to-r from-accent via-primary-foreground/20 to-accent" />
 
       {/* Main footer */}
@@ -150,12 +207,12 @@ export default function Footer() {
           <div className="lg:col-span-4">
             <Link to="/" className="inline-block mb-5">
               <div className="bg-white rounded-2xl px-4 py-2.5 inline-flex items-center shadow-lg shadow-black/10">
-                <img src={logoImg} alt="Vayubooking" className="h-10 w-auto object-contain" />
+                <img src={site_logo} alt="Vayubooking" className="h-10 w-auto object-contain" />
               </div>
             </Link>
             <p className="text-white/70 text-sm leading-relaxed mb-6 max-w-xs">
               Your trusted travel partner for flights, holidays, hotels, and visa services.
-              Making dreams a reality since 2015.
+              Making dreams a reality since 2022.
             </p>
 
             {/* Contact Info under logo */}
@@ -237,6 +294,8 @@ export default function Footer() {
                 <Icon className="w-4 h-4" />
               </a>
             ))}
+ 
+  
           </div>
         </div>
       </div>

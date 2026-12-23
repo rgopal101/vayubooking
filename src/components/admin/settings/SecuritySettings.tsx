@@ -2,19 +2,17 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
+import { admin_change_password } from "@/api/Index";
 
 export default function SecuritySettings() {
-  const { user } = useAuth();
+  const { user ,logout,token} = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
-
   const handleChangePassword = async () => {
     if (newPassword.length < 6) {
       toast.error("Password must be at least 6 characters");
@@ -25,31 +23,68 @@ export default function SecuritySettings() {
       return;
     }
 
-    setChangingPassword(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      toast.error("Failed to change password: " + error.message);
-    } else {
-      toast.success("Password changed successfully");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    }
-    setChangingPassword(false);
-  };
+  try {
 
-  const handleForceLogout = async () => {
-    const confirmed = window.confirm("This will sign out all active sessions. Continue?");
-    if (!confirmed) return;
+  setChangingPassword(true);
+  const response = await fetch(
+   `${admin_change_password}`,
+    {
+      method: "PUT",
 
-    const { error } = await supabase.auth.signOut({ scope: "global" });
-    if (error) {
-      toast.error("Failed to force logout");
-    } else {
-      toast.success("All sessions logged out. You will be redirected.");
-      setTimeout(() => window.location.reload(), 1500);
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+
+      body: JSON.stringify({
+        currentPassword,
+        newPassword,
+      }),
     }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message ||
+      "Failed to change password"
+    );
+  }
+
+  toast.success(data.message);
+
+  setCurrentPassword("");
+  setNewPassword("");
+  setConfirmPassword("");
+
+} catch (error: any) {
+
+  toast.error(error.message);
+
+} finally {
+
+  setChangingPassword(false);
+
+}
   };
+const handleForceLogout = async () => {
+  const confirmed = window.confirm(
+    "This will sign out all active sessions. Continue?"
+  );
+
+  if (!confirmed) return;
+
+  logout();
+
+  toast.success(
+    "All sessions logged out. You will be redirected."
+  );
+
+  setTimeout(() => {
+    window.location.reload();
+  }, 1500);
+};
 
   return (
     <div className="bg-card border border-border rounded-2xl p-6 space-y-6">

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Eye, CheckCircle, Clock, FileCheck, ChevronDown, X, Download, FileSignature, CreditCard, ClipboardList, Trash2 } from "lucide-react";
 import Swal from "sweetalert2";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
-
+import {  signature_forms, site_setting,signature_Audit } from "@/api/Index";
+import { Button } from "@/components/ui/button";
 type SignatureForm = {
   id: string; name: string; email: string; phone: string; address: string | null; city: string | null;
   state: string | null; zip_code: string | null; currency: string | null; card_type: string | null;
@@ -39,59 +39,268 @@ export default function SignatureForms() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [selectedForm, setSelectedForm] = useState<SignatureForm | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  total: 0,
+  limit: 10,
+});
+const fetchForms = async (
+  pageNumber = pagination.currentPage,
+  limit = pagination.limit,
+  searchValue = search
+) => {
+  setLoading(true);
 
-  const fetchForms = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("signature_forms").select("*").order("created_at", { ascending: false });
-    if (data) setForms(data as SignatureForm[]);
+  try {
+    let url = `${signature_forms}?`;
+
+    if (filterStatus !== "all") {
+      url += `status=${filterStatus}&`;
+    }
+
+    if (searchValue.trim()) {
+      // Search mode (NO pagination)
+      url += `search=${encodeURIComponent(searchValue)}`;
+    } else {
+      // Normal pagination
+      url += `page=${pageNumber}&limit=${limit}`;
+    }
+
+    const res = await fetch(url);
+    const json = await res.json();
+
+    setForms(json.data || []);
+
+   if (!searchValue.trim() && json.pagination) {
+  setPagination((prev) => ({
+    ...prev,
+    currentPage: json.pagination.currentPage,
+    totalPages: json.pagination.totalPages,
+    total: json.pagination.total,
+    limit: json.pagination.limit,
+  }));
+}else {
+      setPagination((prev) => ({
+        ...prev,
+        currentPage: 1,
+        totalPages: 1,
+        total: json.total || json.data?.length || 0,
+      }));
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
     setLoading(false);
+  }
+};
+useEffect(() => {
+  const loadData = async () => {
+    if (search.trim()) {
+      await fetchForms(
+        1,
+        pagination.limit,
+        search.trim()
+      );
+    } else {
+      await fetchForms(
+        pagination.currentPage,
+        pagination.limit
+      );
+    }
   };
 
-  useEffect(() => { fetchForms(); }, []);
+  loadData();
+}, [
+  pagination.currentPage,
+  pagination.limit,
+  search,
+  filterStatus,
+]);
 
   const handleStatusChange = async (id: string, newStatus: string) => {
-    setUpdatingId(id);
-    const { error } = await supabase.from("signature_forms").update({ status: newStatus }).eq("id", id);
-    if (!error) {
-      setForms(prev => prev.map(f => f.id === id ? { ...f, status: newStatus } : f));
-      if (selectedForm?.id === id) setSelectedForm(prev => prev ? { ...prev, status: newStatus } : null);
-    }
-    setUpdatingId(null);
-  };
+  setUpdatingId(id);
 
-  const formatDateTime = (d: string) => new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  const formatAuditTime = (d: string) => new Date(d).toLocaleString("en-US", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+  try {
+    const res = await fetch(`${signature_forms}/${id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status: newStatus }),
+    });
+if (res.ok) {
+  await fetchForms();
+}
+  } catch (err) {
+    console.error(err);
+  }
 
-  const fetchAuditLogs = async (formId: string) => {
+  setUpdatingId(null);
+};
+
+const formatDateTime = (d?: string | null) => {
+  if (!d) return "—";
+
+  const date = new Date(d);
+
+  if (isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}; 
+const formatAuditTime = (d?: string | null) => {
+  if (!d) return "—";
+
+  const date = new Date(d);
+
+  if (isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-US", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+};
+
+
+const openDetail = async (f: SignatureForm) => {
+  try {
     setAuditLoading(true);
-    const { data } = await supabase.from("signature_audit_logs" as any).select("*").eq("signature_form_id", formId).order("created_at", { ascending: true });
-    setAuditLogs((data as unknown as AuditLog[]) || []);
+
+    const res = await fetch(
+      `${signature_Audit}/${f.id}/details`
+    );
+
+    const data = await res.json();
+
+    console.log("FULL DETAIL", data);
+
+    if (data.success) {
+      // full form
+      setSelectedForm(data.data.form);
+
+      // audit logs
+      setAuditLogs(data.data.auditLogs || []);
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
     setAuditLoading(false);
-  };
+  }
+};
 
-  const openDetail = (f: SignatureForm) => {
-    setSelectedForm(f);
-    fetchAuditLogs(f.id);
-  };
+const getCompanyInfo = async () => {
+  const keys = [
+    "site_name",
+    "site_logo",
+    "company_address",
+    "support_email",
+    "support_phone",
+    "default_timezone"
+  ];
 
-  const getCompanyInfo = async () => {
-    const { data } = await supabase.from("site_settings").select("key, value").in("key", ["site_name", "site_logo", "company_address", "support_email", "support_phone", "default_timezone"]);
-    const s: Record<string, string> = {};
-    data?.forEach(r => { if (r.value) s[r.key] = r.value; });
-    let logoDataUrl: string | undefined;
-    if (s.site_logo) { try { const resp = await fetch(s.site_logo); const blob = await resp.blob(); logoDataUrl = await new Promise<string>((resolve) => { const reader = new FileReader(); reader.onloadend = () => resolve(reader.result as string); reader.readAsDataURL(blob); }); } catch {} }
-    return { name: s.site_name || "Vayubooking LLC", address: s.company_address || "", email: s.support_email || "support@vayubooking.com", phone: s.support_phone || "", logoDataUrl, timezone: s.default_timezone || "America/New_York" };
-  };
+  const params = new URLSearchParams();
 
-  const handleDownloadPdf = async (d: SignatureForm) => {
-    const { generateAuthorizationPdf } = await import("@/lib/pdfGenerator");
+  keys.forEach((k) => {
+    params.append("key", k);
+  });
+
+  const res = await fetch(`${site_setting}?${params.toString()}`, {
+  cache: "no-store", // ✅ force fresh
+});
+ const json = await res.json();
+
+const s: Record<string, string> = {};
+
+(json.data || []).forEach((r: any) => {  // ✅ FIX
+  if (r.value) s[r.key] = r.value;
+});
+  let logoDataUrl: string | undefined;
+
+  if (s.site_logo) {
+    try {
+      const resp = await fetch(s.site_logo);
+      const blob = await resp.blob();
+
+      logoDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  return {
+    name: s.site_name || "Vayubooking LLC",
+    address: s.company_address || "",
+    email: s.support_email || "support@vayubooking.com",
+    phone: s.support_phone || "",
+    logoDataUrl,
+    timezone: s.default_timezone || "America/New_York",
+  };
+};
+const handleDownloadPdf = async (form: SignatureForm) => {
+  try {
+    setLoading(true);
+
+    // fetch FULL detail first
+    const res = await fetch(
+      `${signature_Audit}/${form.id}/details`
+    );
+
+    const data = await res.json();
+
+    if (!data.success) {
+      throw new Error("Failed to fetch full details");
+    }
+
+    // full form from API
+    const fullForm = data.data.form;
+
+    // company settings
     const company = await getCompanyInfo();
-    await generateAuthorizationPdf(d, company, true);
-  };
+
+    // import generator
+    const { generateAuthorizationPdf } = await import(
+      "@/lib/pdfGenerator"
+    );
+
+    // generate pdf with FULL data
+    await generateAuthorizationPdf(
+      fullForm,
+      company,
+      true
+    );
+
+  } catch (err) {
+    console.error(err);
+
+    Swal.fire({
+      icon: "error",
+      title: "PDF Download Failed",
+      text: "Unable to generate PDF",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleDelete = async (id: string) => {
+    console.log
     const result = await Swal.fire({
       title: "Delete Signature?",
       text: "This action cannot be undone.",
@@ -101,18 +310,57 @@ export default function SignatureForms() {
       confirmButtonText: "Yes, delete",
     });
     if (!result.isConfirmed) return;
-    const { error } = await supabase.from("signature_forms").delete().eq("id", id);
-    if (!error) {
-      setForms(prev => prev.filter(f => f.id !== id));
-      if (selectedForm?.id === id) setSelectedForm(null);
+    try {
+    setLoading(true);
+
+    const res = await fetch(`${signature_forms}/${id}`, {
+      method: "DELETE",
+    });
+
+    if (!res.ok) throw new Error("Failed to delete");
+
+setForms(prev => prev.filter(f => f.id !== id));
+    if (selectedForm?.id === id) {
+      setSelectedForm(null);
     }
+
+    Swal.fire({
+      icon: "success",
+      title: "Deleted!",
+      text: "Signature form deleted successfully",
+      timer: 1500,
+      showConfirmButton: false,
+    });
+if (forms.length === 1 && pagination.currentPage > 1) {
+  setPagination((prev) => ({
+    ...prev,
+    currentPage: prev.currentPage - 1,
+  }));
+} else {
+  fetchForms(
+    pagination.currentPage,
+    pagination.limit,
+    search
+  );
+}
+  } catch (err) {
+    console.error(err);
+
+    Swal.fire({
+      icon: "error",
+      title: "Delete failed",
+      text: "Something went wrong",
+    });
+
+  } finally {
+    setLoading(false);
+  }
   };
 
   const downloadSignature = (form: SignatureForm) => {
     const a = document.createElement("a"); a.href = form.signature_image; a.download = `signature_${form.name.replace(/\s+/g, "_")}.png`; a.click();
   };
 
-  const filteredData = forms.filter(f => filterStatus === "all" || f.status === filterStatus);
 
   const columns: Column<SignatureForm>[] = [
     { key: "name", label: "Card Holder", render: (f) => (<div><p className="font-semibold text-foreground">{f.name}</p><p className="text-xs text-muted-foreground mt-0.5">{f.email}</p></div>), searchable: (f) => `${f.name} ${f.email}` },
@@ -147,7 +395,14 @@ export default function SignatureForms() {
 
   const extraFilters = (
     <div className="relative">
-      <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="form-input pr-10 appearance-none cursor-pointer min-w-[160px] text-sm">
+      <select value={filterStatus}  onChange={(e) => {
+  setFilterStatus(e.target.value);
+
+  setPagination((prev) => ({
+    ...prev,
+    currentPage: 1,
+  }));
+}} className="form-input pr-10 appearance-none cursor-pointer min-w-[160px] text-sm">
         <option value="all">All Statuses</option>
         {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
       </select>
@@ -159,22 +414,48 @@ export default function SignatureForms() {
     <div>
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold text-foreground">Signature Forms</h1>
-        <p className="text-sm text-muted-foreground mt-1">{forms.length} total submissions</p>
+        <p className="text-sm text-muted-foreground mt-1">{pagination.total} total submissions</p>
       </div>
+<AdminDataTable
+  data={forms}
+  columns={columns}
+  loading={loading}
+  pagination={!search ? pagination : undefined}
+  searchValue={search}
+  onSearchChange={(value) => {
+  setSearch(value);
 
-      <AdminDataTable
-        data={filteredData}
-        columns={columns}
-        loading={loading}
-        emptyIcon={<FileSignature className="w-12 h-12 mx-auto opacity-30" />}
-        emptyText="No submissions found"
-        searchPlaceholder="Search…"
-        extraFilters={extraFilters}
-      />
+  if (value.trim()) {
+    setPagination((prev) => ({
+      ...prev,
+      currentPage: 1,
+    }));
+  }
+}}
+  perPage={pagination.limit}
+  onPageChange={(page) =>
+    setPagination((prev) => ({
+      ...prev,
+      currentPage: page,
+    }))
+  }
+  onPerPageChange={(limit) =>
+    setPagination((prev) => ({
+      ...prev,
+      limit,
+      currentPage: 1,
+    }))
+  }
+  emptyIcon={<FileSignature className="w-12 h-12 mx-auto opacity-30" />}
+  emptyText="No submissions found"
+  searchPlaceholder="Search by name, email, reference..."
+  extraFilters={extraFilters}
+/>
 
       {/* Detail Modal */}
       {selectedForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+
           <div className="absolute inset-0 bg-foreground/60 backdrop-blur-sm" onClick={() => { setSelectedForm(null); setAuditLogs([]); }} />
           <div className="relative bg-card rounded-2xl shadow-lg border border-border w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="bg-brand-gradient px-6 py-5 flex items-center justify-between rounded-t-2xl">

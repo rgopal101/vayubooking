@@ -1,22 +1,27 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Shield, Save, ChevronDown, ChevronRight } from "lucide-react";
 import Swal from "sweetalert2";
-
+import { permissions } from "@/api/Index";
 const ROLES = ["admin", "editor", "author"] as const;
 
 type ModuleItem = { key: string; label: string; children?: { key: string; label: string }[] };
 
 const MODULES: ModuleItem[] = [
   { key: "dashboard", label: "Dashboard" },
+
   {
-    key: "pages", label: "Manage Page", children: [
+    key: "pages",
+    label: "Manage Page",
+    children: [
       { key: "pages.list", label: "All Page List" },
       { key: "pages.add", label: "Add New Page" },
     ],
   },
+
   {
-    key: "blogs", label: "Manage Blog", children: [
+    key: "blogs",
+    label: "Manage Blog",
+    children: [
       { key: "blogs.list", label: "Blog List" },
       { key: "blogs.add", label: "Add Blog" },
       { key: "blogs.sub_categories", label: "Blog Sub Category List" },
@@ -25,30 +30,61 @@ const MODULES: ModuleItem[] = [
       { key: "blogs.categories.add", label: "Add Blog Category" },
     ],
   },
+
   {
-    key: "offers", label: "Manage Offer", children: [
+    key: "offers",
+    label: "Manage Offer",
+    children: [
       { key: "offers.list", label: "Offer List" },
       { key: "offers.add", label: "Add New Offer" },
       { key: "offers.categories", label: "Offer Category List" },
       { key: "offers.categories.add", label: "Add Offer Category" },
     ],
   },
+
   {
-    key: "testimonials", label: "Manage Testimonial", children: [
+    key: "testimonials",
+    label: "Manage Testimonial",
+    children: [
       { key: "testimonials.list", label: "Testimonial List" },
       { key: "testimonials.add", label: "Add Testimonial" },
     ],
   },
+
   { key: "menus", label: "Manage Menu" },
+
   { key: "permissions", label: "Permissions" },
+
   { key: "leads", label: "Leads" },
+
   { key: "signatures", label: "Signature Forms" },
-  { key: "users", label: "Users" },
+
   {
-    key: "backup", label: "Manage Backup", children: [
-      { key: "backup.database", label: "Database Backup" },
+    key: "users",
+    label: "Users",
+    children: [
+      {
+        key: "users.customers",
+        label: "Customer Users",
+      },
+      {
+        key: "users.admins",
+        label: "Admin Users",
+      },
     ],
   },
+
+  {
+    key: "backup",
+    label: "Manage Backup",
+    children: [
+      {
+        key: "backup.database",
+        label: "Database Backup",
+      },
+    ],
+  },
+
   { key: "settings", label: "Settings" },
 ];
 
@@ -60,38 +96,106 @@ export default function PermissionSettings() {
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.from("role_permissions").select("role, module");
+useEffect(() => {
+  (async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(permissions, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message);
+      }
+
       const map: PermMap = {};
-      ROLES.forEach(r => (map[r] = new Set()));
-      data?.forEach(row => map[row.role]?.add(row.module));
+
+      // ✅ initialize empty sets
+      ROLES.forEach((r) => {
+        map[r] = new Set();
+      });
+
+      // ✅ fill from DB
+      data.permissions.forEach(
+        (p: { role: string; module: string }) => {
+          map[p.role]?.add(p.module);
+        }
+      );
+
+      // ✅ if admin has no permissions then auto check all
+      if (map.admin.size === 0) {
+        MODULES.forEach((mod) => {
+          map.admin.add(mod.key);
+
+          mod.children?.forEach((child) => {
+            map.admin.add(child.key);
+          });
+        });
+      }
+
       setPerms(map);
+
+    } catch (err) {
+      console.error("Failed to fetch permissions", err);
+    } finally {
       setLoading(false);
-    })();
-  }, []);
+    }
+  })();
+}, []);
 
-  const toggle = (role: string, mod: string) => {
-    setPerms(prev => {
-      const next = { ...prev };
-      const s = new Set(next[role]);
-      s.has(mod) ? s.delete(mod) : s.add(mod);
-      next[role] = s;
-      return next;
-    });
-  };
+ const toggle = (role: string, mod: string) => {
+  setPerms((prev) => {
+    // ✅ deep clone all roles
+    const next: PermMap = {};
 
-  const toggleParent = (role: string, parent: ModuleItem) => {
-    setPerms(prev => {
-      const next = { ...prev };
-      const s = new Set(next[role]);
-      const allKeys = [parent.key, ...(parent.children?.map(c => c.key) || [])];
-      const allChecked = allKeys.every(k => s.has(k));
-      allKeys.forEach(k => allChecked ? s.delete(k) : s.add(k));
-      next[role] = s;
-      return next;
+    ROLES.forEach((r) => {
+      next[r] = new Set(prev[r] || []);
     });
-  };
+
+    // ✅ toggle
+    if (next[role].has(mod)) {
+      next[role].delete(mod);
+    } else {
+      next[role].add(mod);
+    }
+
+    return next;
+  });
+};
+
+ const toggleParent = (role: string, parent: ModuleItem) => {
+  setPerms((prev) => {
+    const next: PermMap = {};
+
+    ROLES.forEach((r) => {
+      next[r] = new Set(prev[r] || []);
+    });
+
+    const s = next[role];
+
+    const allKeys = [
+      parent.key,
+      ...(parent.children?.map((c) => c.key) || []),
+    ];
+
+    const allChecked = allKeys.every((k) => s.has(k));
+
+    allKeys.forEach((k) => {
+      if (allChecked) {
+        s.delete(k);
+      } else {
+        s.add(k);
+      }
+    });
+
+    return next;
+  });
+};
 
   const isParentChecked = (role: string, parent: ModuleItem) => {
     const s = perms[role];
@@ -116,15 +220,51 @@ export default function PermissionSettings() {
     });
   };
 
-  const handleSave = async () => {
-    setSaving(true);
-    await supabase.from("role_permissions").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+const handleSave = async () => {
+  setSaving(true);
+
+  try {
+    const token = localStorage.getItem("token"); 
     const rows: { role: string; module: string }[] = [];
-    ROLES.forEach(role => perms[role]?.forEach(mod => rows.push({ role, module: mod })));
-    if (rows.length) await supabase.from("role_permissions").insert(rows);
+
+    ROLES.forEach(role =>
+      perms[role]?.forEach(mod =>
+        rows.push({ role, module: mod })
+      )
+    );
+
+    const res = await fetch(permissions, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`, 
+      },
+      body: JSON.stringify({
+        permissions: rows,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to save permissions");
+    }
+
+    Swal.fire({
+      icon: "success",
+      title: "Saved",
+    });
+
+  } catch (err: any) {
+    Swal.fire({
+      icon: "error",
+      title: "Error",
+      text: err.message,
+    });
+  } finally {
     setSaving(false);
-    Swal.fire({ icon: "success", title: "Saved", text: "Permissions updated successfully.", timer: 1500, showConfirmButton: false });
-  };
+  }
+};
 
   if (loading) {
     return (

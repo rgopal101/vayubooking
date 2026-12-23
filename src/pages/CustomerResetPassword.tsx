@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { Lock, Eye, EyeOff } from "lucide-react";
-import logoImg from "@/assets/logo.png";
+import { useSettings } from "@/hooks/useSettings";
 import { toast } from "sonner";
-
+import { reset_password } from "@/api/Index";
+import { useSearchParams } from "react-router-dom";
 export default function CustomerResetPassword() {
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
@@ -12,13 +12,15 @@ export default function CustomerResetPassword() {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [valid, setValid] = useState(false);
-
+  const [searchParams] = useSearchParams();
+   const { settings } = useSettings();
+  const site_logo = settings.site_logo ;
+const token = searchParams.get("token");
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash.includes("type=recovery")) {
-      setValid(true);
-    }
-  }, []);
+  if (token) {
+    setValid(true);
+  }
+}, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,15 +28,33 @@ export default function CustomerResetPassword() {
     if (password !== confirm) return toast.error("Passwords do not match");
 
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({ password });
+    try {
+   const res = await fetch(`${reset_password}/${token}`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    newPassword: password,
+  }),
+});
+
+    const data = await res.json();
+
     setLoading(false);
 
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success("Password updated successfully!");
-      navigate("/customer/login");
+    if (!res.ok) {
+      toast.error(data.message || "Failed to reset password");
+      return;
     }
+
+    toast.success("Password updated successfully!");
+    navigate("/customer/login");
+
+  } catch (err) {
+    setLoading(false);
+    toast.error("Something went wrong");
+  }
   };
 
   if (!valid) {
@@ -55,7 +75,7 @@ export default function CustomerResetPassword() {
       <div className="w-full max-w-md">
         <div className="bg-card border border-border rounded-2xl shadow-lg overflow-hidden">
           <div className="bg-brand-gradient px-8 py-6 text-center">
-            <Link to="/"><img src={logoImg} alt="Vayubooking" className="h-10 w-auto object-contain mx-auto mb-3 brightness-0 invert" /></Link>
+            <Link to="/"><img src={site_logo} alt="Vayubooking" className="h-10 w-auto object-contain mx-auto mb-3 brightness-0 invert" /></Link>
             <h1 className="font-display text-xl font-bold text-white">Reset Password</h1>
             <p className="text-white/70 text-sm mt-1">Enter your new password</p>
           </div>

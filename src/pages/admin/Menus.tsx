@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useRole } from "@/hooks/useRole";
-import { Plus, Edit, Trash2, GripVertical, ChevronDown, ChevronUp, Menu as MenuIcon, Link as LinkIcon, FileText, Tag, Globe, X } from "lucide-react";
+import {  Edit, Trash2, GripVertical, ChevronDown, ChevronUp, Menu as MenuIcon, Link as LinkIcon, FileText, Tag, Globe, X } from "lucide-react";
 import { ICON_MAP, ICON_NAMES, getIcon } from "@/lib/icons";
 import Swal from "sweetalert2";
 import { toast } from "sonner";
+import { pages_Api,menus as menu_Api, menu_items, blog_categories } from "@/api/Index";
 
 type MenuRow = { id: string; name: string; location: string | null; created_at: string };
 type MenuItemRow = {
@@ -14,7 +14,6 @@ type MenuItemRow = {
 };
 type PageOption = { id: string; title: string; slug: string; status: string };
 type CategoryOption = { id: string; name: string; slug: string };
-
 export default function Menus() {
   const { role } = useRole();
   const canDelete = role === "admin";
@@ -28,8 +27,8 @@ export default function Menus() {
   // Source data
   const [pages, setPages] = useState<PageOption[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
-
   // Menu form
+
   const [menuName, setMenuName] = useState("");
   const [menuLocation, setMenuLocation] = useState("");
   const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
@@ -46,26 +45,52 @@ export default function Menus() {
   const [saving, setSaving] = useState(false);
   const [showIconPicker, setShowIconPicker] = useState(false);
 
-  const fetchMenus = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("menus").select("*").order("name");
-    if (data) { setMenus(data); if (!selectedMenu && data.length > 0) setSelectedMenu(data[0].id); }
-    setLoading(false);
-  };
+ const fetchMenus = async () => {
+  setLoading(true);
+  try {
+    const res = await fetch(`${menu_Api}?orderBy=name`);
+    const json = await res.json();
 
-  const fetchItems = async (menuId: string) => {
-    const { data } = await supabase.from("menu_items").select("*").eq("menu_id", menuId).order("sort_order");
-    if (data) setItems(data as MenuItemRow[]);
-  };
+    const menuList = json.data || [];
 
-  const fetchSources = async () => {
+    setMenus(menuList);
+
+    // ✅ only set once
+    if (!selectedMenu && menuList.length > 0) {
+      setSelectedMenu(menuList[0].id);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  setLoading(false);
+};
+const fetchItems = async (menuId: string) => {
+  try {
+    const res = await fetch(`${menu_items}?menu_id=${menuId}`);
+    const json = await res.json();
+
+    setItems(json.data || []); // ✅ FIX
+  } catch (err) {
+    console.error(err);
+  }
+};
+ const fetchSources = async () => {
+  try {
     const [pRes, cRes] = await Promise.all([
-      supabase.from("pages").select("id, title, slug, status").order("title"),
-      supabase.from("blog_categories").select("id, name, slug").order("name"),
+      fetch(`${pages_Api}?fields=id,title,slug,status&orderBy=title`),
+      fetch(`${blog_categories}?fields=id,name,slug&orderBy=name`),
     ]);
-    if (pRes.data) setPages(pRes.data);
-    if (cRes.data) setCategories(cRes.data);
-  };
+
+    const pagesData = await pRes.json();
+    const catData = await cRes.json();
+
+    setPages(pagesData.data || []);
+    setCategories(catData.data ||[]);
+   
+  } catch (err) {
+    console.error(err);
+  }
+};
 
   useEffect(() => { fetchMenus(); fetchSources(); }, []);
   useEffect(() => { if (selectedMenu) fetchItems(selectedMenu); }, [selectedMenu]);
@@ -82,63 +107,147 @@ export default function Menus() {
     }
   };
 
-  const handleSaveMenu = async () => {
-    if (!menuName.trim() || !canEdit) return;
-    setSaving(true);
-    if (editingMenuId) {
-      await supabase.from("menus").update({ name: menuName.trim(), location: menuLocation || null }).eq("id", editingMenuId);
-    } else {
-      await supabase.from("menus").insert({ name: menuName.trim(), location: menuLocation || null });
-    }
-    setMenuName(""); setMenuLocation(""); setEditingMenuId(null); setSaving(false);
-    fetchMenus();
+ const handleSaveMenu = async () => {
+  console.log("clicked",role);
+  if (!menuName.trim()) {
+  toast.error("Menu name required");
+  return;
+}
+
+if (!canEdit) {
+  toast.error("You don't have permission");
+  return;
+}
+  setSaving(true);
+
+  try {
+    const url = editingMenuId
+      ? `${menu_Api}/${editingMenuId}`
+      : menu_Api;
+
+    console.log("API URL:", url);
+
+    const res = await fetch(url, {
+      method: editingMenuId ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: menuName.trim() ||"",
+        location: menuLocation || "",
+      }),
+    });
+
+    console.log("STATUS:", res.status);
+
+    const data = await res.json();
+    console.log("RESPONSE:", data);
+
+    if (!res.ok) throw new Error(data.error || "Failed");
+
     toast.success(editingMenuId ? "Menu updated" : "Menu created");
-  };
+
+    setMenuName("");
+    setMenuLocation("");
+    setEditingMenuId(null);
+
+    await fetchMenus();
+
+  } catch (err: any) {
+    console.error("ERROR:", err);
+    toast.error(err.message);
+  }
+
+  setSaving(false);
+};
 
   const handleDeleteMenu = async (id: string) => {
     if (!canDelete) return;
     const r = await Swal.fire({ title: "Delete Menu?", text: "All menu items will be deleted.", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (r.isConfirmed) {
-      await supabase.from("menu_items").delete().eq("menu_id", id);
-      await supabase.from("menus").delete().eq("id", id);
-      if (selectedMenu === id) setSelectedMenu(null);
-      fetchMenus();
-      toast.success("Menu deleted");
-    }
+    if (!r.isConfirmed) return;
+
+  await fetch(`${menu_Api}/${id}`, {
+    method: "DELETE",
+  });
+
+  fetchMenus();
+  toast.success("Menu deleted");
   };
 
-  const handleSaveItem = async () => {
-    if (!itemLabel.trim() || !selectedMenu || !canEdit) return;
-    setSaving(true);
-    const payload: any = {
-      menu_id: selectedMenu, label: itemLabel.trim(), url: itemUrl,
-      target: itemTarget, parent_id: itemParent || null,
-      icon: itemIcon || null,
-      source_type: addSource,
-      source_id: (addSource !== "custom" && itemSourceId) ? itemSourceId : null,
-      sort_order: editingItemId ? items.find(i => i.id === editingItemId)?.sort_order ?? items.length : items.length,
-    };
+ const handleSaveItem = async () => {
+  if (!itemLabel.trim() || !selectedMenu || !canEdit) return;
 
-    if (editingItemId) {
-      await supabase.from("menu_items").update(payload).eq("id", editingItemId);
-    } else {
-      await supabase.from("menu_items").insert(payload);
-    }
-    resetItemForm(); setSaving(false); fetchItems(selectedMenu);
+  setSaving(true);
+
+  const payload = {
+    menu_id: selectedMenu,
+    label: itemLabel.trim(),
+    url: itemUrl,
+    target: itemTarget,
+    parent_id: itemParent || "",
+    icon: itemIcon || "",
+    source_type: addSource,
+      created_at: new Date(),  
+    source_id: addSource !== "custom" && itemSourceId ? itemSourceId : "",
+    sort_order: editingItemId
+      ? items.find((i) => i.id === editingItemId)?.sort_order ?? items.length
+      : items.length,
+  };
+
+  try {
+    const res = await fetch(
+      editingItemId
+        ? `${menu_items}/${editingItemId}`
+        : `${menu_items}`,
+      {
+        method: editingItemId ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+
+    if (!res.ok) throw new Error("Failed to save menu item");
+
+    resetItemForm();
+    await fetchItems(selectedMenu);
     toast.success(editingItemId ? "Item updated" : "Item added");
-  };
+  } catch (err: any) {
+    toast.error(err.message || "Something went wrong");
+  } finally {
+    setSaving(false);
+  }
+};
 
-  const handleDeleteItem = async (id: string) => {
-    if (!canDelete) return;
-    const r = await Swal.fire({ title: "Delete Menu Item?", text: "This item will be removed from the menu.", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (r.isConfirmed && selectedMenu) {
-      // Also remove children
-      await supabase.from("menu_items").delete().eq("parent_id", id);
-      await supabase.from("menu_items").delete().eq("id", id);
-      fetchItems(selectedMenu);
-      toast.success("Item deleted");
-    }
-  };
+ const handleDeleteItem = async (id: string) => {
+  if (!canDelete) return;
+
+  const r = await Swal.fire({
+    title: "Delete Menu Item?",
+    text: "This item will be removed from the menu.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "hsl(0 84% 60%)",
+    confirmButtonText: "Delete",
+  });
+
+  if (!r.isConfirmed || !selectedMenu) return;
+
+  try {
+    const res = await fetch(`${menu_items}/${id}`, {
+      method: "DELETE",
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || "Delete failed");
+
+    await fetchItems(selectedMenu);
+    toast.success("Item deleted");
+
+  } catch (err: any) {
+    toast.error(err.message);
+  }
+};
 
   const editItem = (item: MenuItemRow) => {
     setEditingItemId(item.id); setItemLabel(item.label); setItemUrl(item.url);
@@ -154,23 +263,81 @@ export default function Menus() {
     setShowIconPicker(false);
   };
 
-  const moveItem = async (idx: number, dir: -1 | 1) => {
-    const newIdx = idx + dir;
-    if (newIdx < 0 || newIdx >= topItems.length || !selectedMenu) return;
-    const arr = [...topItems];
-    [arr[idx], arr[newIdx]] = [arr[newIdx], arr[idx]];
-    // Update local state immediately
-    const reordered = arr.flatMap((item, i) => {
-      const children = items.filter(c => c.parent_id === item.id);
-      return [{ ...item, sort_order: i * 10 }, ...children];
-    });
-    setItems(reordered);
-    await Promise.all(arr.map((item, i) => supabase.from("menu_items").update({ sort_order: i * 10 }).eq("id", item.id)));
-  };
+const moveItem = async (idx: number, dir: -1 | 1) => {
+  if (!selectedMenu) return;
 
+  const ordered = [...topItems];
+
+  const newIdx = idx + dir;
+
+  if (newIdx < 0 || newIdx >= ordered.length) return;
+
+  // swap
+  [ordered[idx], ordered[newIdx]] = [ordered[newIdx], ordered[idx]];
+
+  // update sort order
+  const reordered = ordered.map((item, index) => ({
+    ...item,
+    sort_order: index,
+  }));
+
+  // merge back with child items
+  const newItems = [
+    ...reordered,
+    ...items.filter(i => i.parent_id),
+  ];
+
+  setItems(newItems);
+
+  try {
+    await Promise.all(
+      reordered.map(item =>
+        fetch(`${menu_items}/${item.id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            sort_order: item.sort_order,
+          }),
+        })
+      )
+    );
+
+    await fetchItems(selectedMenu);
+  } catch (err) {
+    toast.error("Unable to reorder menu");
+  }
+};
   const topItems = items.filter(i => !i.parent_id).sort((a, b) => a.sort_order - b.sort_order);
   const childrenOf = (parentId: string) => items.filter(i => i.parent_id === parentId).sort((a, b) => a.sort_order - b.sort_order);
   const sel = menus.find(m => m.id === selectedMenu);
+
+  // Read-only for authors
+  if (role === "author") {
+    return (
+      <div>
+        <h1 className="font-display text-2xl font-bold text-foreground mb-6">Menus</h1>
+        <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground">
+          <MenuIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p className="font-medium">View Only</p>
+          <p className="text-sm mt-1">You can view menus but cannot edit them.</p>
+        </div>
+        {menus.length > 0 && (
+          <div className="mt-6 space-y-4">
+            {menus.map(m => {
+              const mItems = items.filter(i => i.menu_id === m.id);
+              return (
+                <div key={m.id} className="bg-card border border-border rounded-2xl p-4">
+                  <p className="text-sm font-semibold text-foreground">{m.name} {m.location && <span className="text-[10px] text-muted-foreground uppercase ml-2">({m.location})</span>}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -385,20 +552,43 @@ export default function Menus() {
                           {alreadyAdded ? (
                             <span className="text-[10px] text-muted-foreground">Added</span>
                           ) : (
-                            <button
-                              onClick={async () => {
-                                if (!selectedMenu) return;
-                                await supabase.from("menu_items").insert({
-                                  menu_id: selectedMenu, label: p.title, url: `/${p.slug}`,
-                                  target: "_self", sort_order: items.length, source_type: "page", source_id: p.id
-                                });
-                                fetchItems(selectedMenu);
-                                toast.success(`"${p.title}" added to menu`);
-                              }}
-                              className="text-xs text-primary hover:text-primary/80 font-semibold"
-                            >
-                              + Add
-                            </button>
+                          <button
+  onClick={async () => {
+    if (!selectedMenu) return;
+
+    try {
+      const res = await fetch(menu_items, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          menu_id: selectedMenu,
+          label: p.title,
+          url: `/${p.slug}`,
+          target: "_self",
+          source_type: "page",
+          source_id: p.id,
+          sort_order: items.length,
+          created_at:new Date()
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || "Failed to add item");
+
+      await fetchItems(selectedMenu);
+      toast.success(`"${p.title}" added to menu`);
+
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  }}
+  className="text-xs text-primary hover:text-primary/80 font-semibold"
+>
+  + Add
+</button>
                           )}
                         </div>
                       );

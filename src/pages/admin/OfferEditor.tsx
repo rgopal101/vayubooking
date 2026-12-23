@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import Swal from "sweetalert2";
 import JoditEditor from "jodit-react";
 import { Upload, X } from "lucide-react";
+import { offer_categories, offers, upload } from "@/api/Index";
 
 export type OfferData = {
   id: string; name: string; slug: string; offer_url: string | null; image: string | null;
@@ -27,12 +27,57 @@ export function OfferEditor({ offerToEdit, onDone }: { offerToEdit?: OfferData |
   const [uploadingImage, setUploadingImage] = useState(false);
   const [showFlightForm, setShowFlightForm] = useState(true);
   const isNew = !offerToEdit?.id;
-  const editorConfig = useMemo(() => ({ readonly: false, height: 300, toolbarAdaptive: false }), []);
+const editorConfig = useMemo(
+  () => ({
+    readonly: false,
+    height: 300,
+    toolbarAdaptive: false,
 
+    uploader: {
+      url: upload,
+      method: "POST",
+      format: "json",
+
+      filesVariableName: () => "file",
+
+      process: (resp: any) => {
+        return {
+          files: [resp.url],
+          path: "",
+          baseurl: "",
+        };
+      },
+
+      isSuccess: (resp: any) => !!resp.url,
+
+      getMsg: (resp: any) => resp.message || "",
+
+      defaultHandlerSuccess(this: any, data: any) {
+        if (data.files && data.files.length) {
+          this.selection.insertImage(data.files[0]);
+        }
+      },
+
+      error: (e: any) => {
+        console.error("Upload Error:", e);
+      },
+    },
+  }),
+  []
+);
   useEffect(() => {
-    supabase.from("offer_categories").select("id,name").order("name").then(({ data }) => {
-      if (data) setCategories(data);
-    });
+    const fetchCategories = async () => {
+    try {
+      const res = await fetch( `${offer_categories}?fields=id,name&orderBy=name`);
+      const data = await res.json();
+      setCategories(data.data);
+    } catch (err) {
+      console.log(err);
+      Swal.fire({ icon: "error", title: "Failed to load categories" });
+    }
+  };
+
+  fetchCategories();
   }, []);
 
   useEffect(() => {
@@ -53,10 +98,21 @@ export function OfferEditor({ offerToEdit, onDone }: { offerToEdit?: OfferData |
   const handleFileUpload = async (file: File, setUrl: (u: string) => void, setUploading: (v: boolean) => void) => {
     if (file.size > 1024 * 1024) { Swal.fire({ icon: "error", title: "File too large" }); return; }
     setUploading(true);
-    const path = `offers/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${file.name.split(".").pop()}`;
-    const { error } = await supabase.storage.from("page-assets").upload(path, file);
-    if (error) Swal.fire({ icon: "error", title: "Upload failed", text: error.message });
-    else { const { data } = supabase.storage.from("page-assets").getPublicUrl(path); setUrl(data.publicUrl); }
+    try {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await fetch(upload, {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+    setUrl(data.url);
+
+  } catch (err) {
+    Swal.fire({ icon: "error", title: "Upload failed" });
+  }
     setUploading(false);
   };
 
@@ -65,27 +121,61 @@ export function OfferEditor({ offerToEdit, onDone }: { offerToEdit?: OfferData |
     if (!categoryId) { Swal.fire({ icon: "warning", title: "Category is required" }); return; }
 
     setSaving(true);
-    const finalSlug = slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const payload: any = {
+     try {
+    const finalSlug =
+      slug.trim() ||
+      name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+    const payload = {
       name: name.trim(),
       slug: finalSlug,
-      offer_url: offerUrl.trim() || null,
-      image: image || null,
-      coupon_code: couponCode.trim() || null,
+      offer_url: offerUrl || '',
+      image: image || '',
+      coupon_code: couponCode || '',
       category_id: categoryId,
-      short_description: shortDesc.trim() || null,
-      long_description: longDesc || null,
+      short_description: shortDesc || '',
+      long_description: longDesc || '',
       status,
       show_flight_form: showFlightForm,
     };
 
+    let res;
+
     if (isNew) {
-      const { error } = await supabase.from("offers").insert(payload);
-      if (error) { Swal.fire({ icon: "error", title: "Error", text: error.message }); setSaving(false); return; }
+      // ➕ Create
+      res = await fetch(offers, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
     } else {
-      const { error } = await supabase.from("offers").update(payload).eq("id", offerToEdit!.id);
-      if (error) { Swal.fire({ icon: "error", title: "Error", text: error.message }); setSaving(false); return; }
+      // ✏️ Update
+      res = await fetch(`${offers}/${offerToEdit.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
     }
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.message);
+
+    Swal.fire({ icon: "success", title: "Saved successfully" });
+    onDone();
+
+  } catch (err) {
+    Swal.fire({
+      icon: "error",
+      title: "Error",
+      text: err.message,
+    });
+  }
+
     setSaving(false);
     onDone();
   };

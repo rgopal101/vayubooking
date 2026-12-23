@@ -1,19 +1,17 @@
-import { useState, useEffect, useRef, lazy, Suspense, useMemo } from "react";
-import Layout from "@/components/Layout";
+import { useState, useEffect, useRef } from "react";
 import FlightSearchForm from "@/components/FlightSearchForm";
 import HeroSlider from "@/components/HeroSlider";
 import { Link } from "react-router-dom";
+import Seo from "@/components/Seo";
 import {
   Star,
   Shield,
-  Clock,
   Headphones,
   Globe,
   Award,
-  ChevronRight,
   Plane,
   Search,
-  CheckCircle,
+  CheckCircle, 
   Quote,
   MapPin,
   Users,
@@ -24,17 +22,15 @@ import {
   Zap,
   CreditCard,
 } from "lucide-react";
-import { Lock, Gift, BadgeCheck } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Pagination, Autoplay, Navigation } from "swiper/modules";
+import { Pagination, Autoplay } from "swiper/modules";
 // @ts-ignore
 import "swiper/css";
 // @ts-ignore
 import "swiper/css/pagination";
-// @ts-ignore
-import "swiper/css/navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettings } from "@/hooks/useSettings";
+import { Lock, Gift, BadgeCheck } from "lucide-react";
 
 // Lazy-load destination images (below fold)
 const destImages = {
@@ -149,17 +145,119 @@ const trustStats = [
   { value: "4.9 ★", label: "Customer Rating" },
 ];
 
-export default function Home() {
-  const isMobile = useIsMobile();
-  const [isTablet, setIsTablet] = useState(false);
-  const { settings } = useSettings();
+
+declare global {
+  interface Window {
+    Trustpilot?: {
+      loadFromElement: (
+        element: Element,
+        forceReload?: boolean
+      ) => void;
+    };
+  }
+}
+
+const TrustpilotWidget = () => {
+  const widgetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const check = () => setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1024);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
+    let interval: number | undefined;
+    let timeout: number | undefined;
+
+    const initializeTrustpilot = () => {
+      if (
+        !widgetRef.current ||
+        !window.Trustpilot ||
+        typeof window.Trustpilot.loadFromElement !== "function"
+      ) {
+        return false;
+      }
+
+      window.Trustpilot.loadFromElement(widgetRef.current, true);
+      return true;
+    };
+
+    const existingScript = document.querySelector(
+      'script[data-trustpilot-script="true"]'
+    );
+
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.src =
+        "https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js";
+      script.async = true;
+      script.setAttribute("data-trustpilot-script", "true");
+
+      script.onload = () => {
+        initializeTrustpilot();
+      };
+
+      document.head.appendChild(script);
+    } else {
+      initializeTrustpilot();
+    }
+
+    interval = window.setInterval(() => {
+      if (initializeTrustpilot()) {
+        if (interval) {
+          window.clearInterval(interval);
+        }
+      }
+    }, 300);
+
+    timeout = window.setTimeout(() => {
+      if (interval) {
+        window.clearInterval(interval);
+      }
+    }, 10000);
+
+    return () => {
+      if (interval) {
+        window.clearInterval(interval);
+      }
+
+      if (timeout) {
+        window.clearTimeout(timeout);
+      }
+    };
   }, []);
+
+  return (
+    <div
+      ref={widgetRef}
+      className="trustpilot-widget"
+      data-locale="en-US"
+      data-template-id="5419b6a8b0d04a076446a9ad"
+      data-businessunit-id="652cdb2a3497a74bb4437fd2"
+      data-style-height="24px"
+      data-style-width="100%"
+      data-theme="light"
+      data-min-review-count="0"
+      data-style-alignment="left"
+      style={{
+        width: "100%",
+        minWidth: "190px",
+        maxWidth: "100%",
+      }}
+    >
+      <a
+        href="https://www.trustpilot.com/review/vayubooking.com"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Trustpilot
+      </a>
+    </div>
+  );
+};
+
+export default function Home() {
+
+  
+  const isMobile = useIsMobile();
+  const { settings,loading } = useSettings();
+  const [isTablet, setIsTablet] = useState(false);
+
 
   const mobileSliderProps = {
     modules: [Pagination, Autoplay],
@@ -170,25 +268,36 @@ export default function Home() {
     centeredSlides: false,
     className: "pb-10",
   };
-
+  // if (loading) {
+  //   return (
+  //     <div className="min-h-screen flex items-center justify-center">
+  //       <div className="flex flex-col items-center gap-4">
+  //         <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+  //         <p className="text-muted-foreground">Loading...</p>
+  //       </div>
+  //     </div>
+  //   );
+  // }
   return (
-    <Layout
+    <>
+    <Seo
       title="Book Flights to USA & Canada | Cheap International Flight Deals — Vayubooking"
       description="Search and book cheap flights to USA & Canada online. Compare live fares from 200+ airlines, get the best deals, and book instantly. 24/7 expert support."
-    >
+    />
       {/* ═══════════════ HERO WITH SLIDER ═══════════════ */}
       <section className="relative min-h-[95vh] flex items-center z-10">
         <HeroSlider />
 
         <div className="relative z-20 container-site w-full pt-32 pb-32">
-          <div className="max-w-3xl mx-auto text-center mb-10 animate-fade-in-up">
+          <div className="max-w-3xl mx-auto text-center mb-10 ">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm mb-6">
               <Plane className="w-3.5 h-3.5 text-cta" />
               <span className="text-white text-sm font-semibold">Trusted by 50,000+ Travelers</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-[44px] font-extrabold text-white leading-[1.15] mb-4 drop-shadow-lg">
-              {settings.hero_line1 || "Book Flights to USA & Canada"}
+            <h1 className="font-display  text-2xl sm:text-3xl md:text-4xl lg:text-[44px] font-extrabold text-white leading-[1.15] mb-4 drop-shadow-lg">
+              {settings.hero_line1 || "Book Flights From USA and Canada To India"}
               <br />
+
               <span className="text-cta">{settings.hero_line2 || "at Unbeatable Prices"}</span>
             </h1>
             <p className="text-white/85 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
@@ -198,13 +307,13 @@ export default function Home() {
 
           {/* Premium floating search card */}
           <div
-            className="max-w-[1100px] mx-auto animate-fade-in-up delay-200 relative z-30 overflow-visible"
+            className="max-w-[1100px] mx-auto   relative z-30 overflow-visible"
             style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }}
           >
             <FlightSearchForm />
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-8 mt-8 animate-fade-in-up delay-300">
+          <div className="flex flex-wrap items-center justify-center gap-8 mt-8  ">
             {[
               { icon: Shield, text: "Secure Payments" },
               { icon: CheckCircle, text: "Verified Airlines" },
@@ -232,73 +341,113 @@ export default function Home() {
           </div>
         </div>
       </section>
-
       {/* ═══════════════ TRUST BADGES ═══════════════ */}
-      <section className="py-6 bg-background border-b border-border/50">
-        <div className="container-site">
-          {(() => {
-            const badges = [
-              {
-                icon: Globe,
-                label: "IATA",
-                sub: "Accredited Agent",
-                gradient: "from-[hsl(var(--primary))] to-[hsl(var(--primary)/0.7)]",
-              },
-              {
-                icon: BadgeCheck,
-                label: "TRUE",
-                sub: "Verified Partner",
-                gradient: "from-emerald-500 to-emerald-600",
-              },
-              {
-                icon: Lock,
-                label: "SSL Secure",
-                sub: "256-bit Encryption",
-                gradient: "from-amber-500 to-amber-600",
-              },
-              {
-                icon: Gift,
-                label: "Refer & Earn",
-                sub: "Get $25 Bonus",
-                gradient: "from-[hsl(var(--cta))] to-[hsl(var(--cta)/0.8)]",
-              },
-            ];
-            const badgeCard = ({ icon: Icon, label, sub, gradient }: typeof badges[0]) => (
-              <div
-                key={label}
-                className="group flex items-center gap-3 px-5 py-3 rounded-xl bg-card border border-border/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-default"
-              >
-                <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300`}>
-                  <Icon className="w-5 h-5 text-white" />
-                </div>
-                <div className="text-left">
-                  <p className="font-display font-bold text-foreground text-sm leading-tight">{label}</p>
-                  <p className="text-muted-foreground text-xs leading-tight">{sub}</p>
-                </div>
-              </div>
-            );
-            return (isMobile || isTablet) ? (
-              <Swiper
-                modules={[Autoplay]}
-                autoplay={{ delay: 2500, disableOnInteraction: false }}
-                spaceBetween={12}
-                slidesPerView={isMobile ? 1 : 3}
-                centeredSlides={isMobile}
-                loop
-              >
-                {badges.map((b) => (
-                  <SwiperSlide key={b.label}>{badgeCard(b)}</SwiperSlide>
-                ))}
-              </Swiper>
-            ) : (
-              <div className="flex flex-wrap items-center justify-center gap-4 md:gap-8">
-                {badges.map((b) => badgeCard(b))}
-              </div>
-            );
-          })()}
-        </div>
-      </section>
+<section className="py-6 bg-background border-b border-border/50">
+  <div className="container-site">
+    {(() => {
+      const badges = [
+        {
+          icon: Globe,
+          label: "IATA",
+          sub: "Accredited Agent",
+          gradient:
+            "from-[hsl(var(--primary))] to-[hsl(var(--primary)/0.7)]",
+        },
+        {
+          icon: BadgeCheck,
+          label: "TRUE",
+          sub: "Verified Partner",
+          gradient: "from-emerald-500 to-emerald-600",
+        },
+        {
+          icon: Lock,
+          label: "SSL Secure",
+          sub: "256-bit Encryption",
+          gradient: "from-amber-500 to-amber-600",
+        },
+        {
+          icon: Gift,
+          label: "Refer & Earn",
+          sub: "Get $25 Bonus",
+          gradient:
+            "from-[hsl(var(--cta))] to-[hsl(var(--cta)/0.8)]",
+        },
+      ];
 
+      const badgeCard = ({
+  icon: Icon,
+  label,
+  sub,
+  gradient,
+}: typeof badges[0]) => (
+  <div
+    key={label}
+    className="group flex items-center gap-3 px-4 py-3 rounded-xl bg-card border border-border/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-default shrink-0"
+  >
+    <div
+      className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300`}
+    >
+      <Icon className="w-5 h-5 text-white" />
+    </div>
+
+    <div className="text-left">
+      <p className="font-display font-bold text-foreground text-sm leading-tight">
+        {label}
+      </p>
+
+      <p className="text-muted-foreground text-xs leading-tight">
+        {sub}
+      </p>
+    </div>
+  </div>
+);
+      const trustpilotCard = (
+  <div
+    key="trustpilot"
+    className="group flex items-center gap-3 px-4 py-3 rounded-xl bg-card border border-border/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 shrink-0"
+  >
+    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
+      <Star className="w-5 h-5 text-white fill-white" />
+    </div>
+
+    <div className="text-left min-w-0">
+
+      <TrustpilotWidget />
+    </div>
+  </div>
+);
+
+      return isMobile || isTablet ? (
+        <Swiper
+          modules={[Autoplay]}
+          autoplay={{
+            delay: 2500,
+            disableOnInteraction: false,
+          }}
+          spaceBetween={12}
+          slidesPerView={isMobile ? 1 : 3}
+          centeredSlides={isMobile}
+          loop
+        >
+          {badges.map((b) => (
+            <SwiperSlide key={b.label}>
+              {badgeCard(b)}
+            </SwiperSlide>
+          ))}
+
+          <SwiperSlide>
+            {trustpilotCard}
+          </SwiperSlide>
+        </Swiper>
+      ) : (
+       <div className="flex flex-nowrap items-center justify-center gap-4">
+  {badges.map((b) => badgeCard(b))}
+  {trustpilotCard}
+</div>
+      );
+    })()}
+  </div>
+</section>
       {/* ═══════════════ WHY BOOK WITH US ═══════════════ */}
       <section className="section-pad bg-background">
         <div className="container-site">
@@ -609,6 +758,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-    </Layout>
+      </>
+   
   );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import Layout from "@/components/Layout";
+import Seo from "@/components/Seo";
 import NotFound from "./NotFound";
 import HeroBanner from "@/components/HeroBanner";
 import ContentSidebar from "@/components/ContentSidebar";
@@ -11,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Calendar, User, ChevronLeft, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { sanitizeHtml, stripHtml } from "@/lib/htmlUtils";
+import { blog_categories, blogs } from "@/api/Index";
 
 
 type Blog = {
@@ -54,79 +54,95 @@ export default function BlogDetail() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [sidebarSearch, setSidebarSearch] = useState("");
+console.log(slug)
+ useEffect(() => {
+  const fetchAll = async () => {
+    setLoading(true);
+    setNotFound(false);
 
-  useEffect(() => {
-    const fetchAll = async () => {
-      setLoading(true);
-      setNotFound(false);
+    try {
+      // ✅ 1. Get single blog (same as .select("*").eq().in().maybeSingle())
+      const blogRes = await fetch(`${blogs}/${slug}`);
+      const blogJson = await blogRes.json();
 
-      const { data, error } = await supabase
-        .from("blogs")
-        .select("*")
-        .eq("slug", slug ?? "")
-        .in("status", ["published", "active"])
-        .maybeSingle();
-
-      if (error || !data) {
+      const data = blogJson?.data; // maybeSingle
+      if (!data) {
         setNotFound(true);
         setLoading(false);
         return;
       }
 
-      const content = data.long_description || data.short_description || "";
-      setBlog({ ...data, content, show_flight_form: (data as any).show_flight_form ?? true });
+      const content =
+        data.long_description || data.short_description || "";
 
-      // Parallel fetches
-      const [relatedRes, recentRes, catRes, allBlogsRes] = await Promise.all([
-        supabase
-          .from("blogs")
-          .select("id,title,slug,featured_image,short_description,created_at")
-          .in("status", ["published", "active"])
-          .neq("id", data.id)
-          .eq("category_id", data.category_id ?? "")
-          .order("created_at", { ascending: false })
-          .limit(3),
-        supabase
-          .from("blogs")
-          .select("id,title,slug,featured_image,short_description,created_at")
-          .in("status", ["published", "active"])
-          .neq("id", data.id)
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase.from("blog_categories").select("id,name,slug").order("name"),
-        supabase
-          .from("blogs")
-          .select("id,title,slug,created_at,category_id")
-          .in("status", ["published", "active"])
-          .order("created_at", { ascending: false }),
-      ]);
+      setBlog({
+        ...data,
+        content,
+        show_flight_form: data.show_flight_form ?? true,
+      });
 
-      setRelated(relatedRes.data ?? []);
-      setRecentPosts(recentRes.data ?? []);
+      // ✅ 2. Parallel APIs (same as Promise.all)
+      const [relatedRes, recentRes, catRes] =
+        await Promise.all([
+          // 🔹 Related blogs
+          fetch(
+            `${blogs}?status=published,active&excludeId=${data.id}&category_id=${data.category_id ?? ""}&fields=id,title,slug,featured_image,short_description,created_at&order=created_at.desc&limit=3&page=1`
+          ),
 
-      // Category counts
-      const allBlogs = allBlogsRes.data ?? [];
-      const catCounts = (catRes.data ?? []).map((c) => ({
-        ...c,
-        count: allBlogs.filter((b) => b.category_id === c.id).length,
-      }));
-      setCategories(catCounts);
+          // 🔹 Recent blogs
+          fetch(
+            `${blogs}?status=published,active&excludeId=${data.id}&fields=id,title,slug,featured_image,created_at&order=created_at.desc&limit=5&page=1`
+          ),
 
-      // Prev / Next
-      const currentIdx = allBlogs.findIndex((b) => b.id === data.id);
-      setPrevBlog(currentIdx < allBlogs.length - 1 ? { title: allBlogs[currentIdx + 1].title, slug: allBlogs[currentIdx + 1].slug } : null);
-      setNextBlog(currentIdx > 0 ? { title: allBlogs[currentIdx - 1].title, slug: allBlogs[currentIdx - 1].slug } : null);
+          // 🔹 Categories
+          fetch(
+            `${blog_categories}?fields=id,name,slug&sort=name&order=asc`
+          ),
 
-      setLoading(false);
-    };
-    fetchAll();
-  }, [slug]);
+          // 🔹 All blogs (for counts + prev/next)
+        
+        ]);
+
+      const relatedJson = await relatedRes.json();
+      const recentJson = await recentRes.json();
+      const catJson = await catRes.json();
+
+      const relatedData = relatedJson?.data ?? [];
+      const recentData = recentJson?.data ?? [];
+      const cats = catJson?.data ?? [];
+    
+      setRelated(relatedData);
+      setRecentPosts(recentData);
+
+      // ✅ Category counts
+const categoryMap: Record<string, number> = {};
+
+recentJson.counts?.categories?.forEach((item: any) => {
+  categoryMap[item.category_id] = Number(item.count);
+});
+
+const catCounts = cats.map((c: any) => ({
+  ...c,
+  count: categoryMap[c.id] || 0,
+}));
+
+setCategories(catCounts);
+      setCategories(catCounts);     
+    } catch (err) {
+      console.error(err);
+      setNotFound(true);
+    }
+    setLoading(false);
+  };
+
+  fetchAll();
+}, [slug]);
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
 
   if (loading) {
     return (
-      <Layout>
+      
         <div className="pt-20">
           <Skeleton className="w-full h-[340px] md:h-[420px]" />
           <div className="container-site py-12 grid grid-cols-1 lg:grid-cols-3 gap-10">
@@ -145,14 +161,14 @@ export default function BlogDetail() {
             </div>
           </div>
         </div>
-      </Layout>
+      
     );
   }
 
   if (notFound || !blog) return <NotFound />;
-
   return (
-    <Layout title={blog.meta_title || blog.title} description={blog.meta_description || blog.short_description || undefined} ogImage={blog.featured_image || undefined}>
+    <>
+    <Seo title={blog.meta_title || blog.title} description={blog.meta_description || blog.short_description || undefined} ogImage={blog.featured_image || undefined}/>
       <HeroBanner
         title={blog.title}
         subtitle={blog.sub_title}
@@ -306,7 +322,6 @@ export default function BlogDetail() {
           </div>
         </section>
       )}
-
-    </Layout>
+    </>
   );
 }

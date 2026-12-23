@@ -1,10 +1,10 @@
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState, useMemo } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import {  useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Upload, X } from "lucide-react";
 import Swal from "sweetalert2";
 import JoditEditor from "jodit-react";
+import { pages_Api, upload } from "@/api/Index";
 
 export default function AddPage() {
   const navigate = useNavigate();
@@ -25,32 +25,132 @@ export default function AddPage() {
   const [uploadingOg, setUploadingOg] = useState(false);
   const [showFlightForm, setShowFlightForm] = useState(true);
 
-  const editorConfig = useMemo(() => ({ readonly: false, height: 400, toolbarAdaptive: false }), []);
+const editorConfig = useMemo(
+  () => ({
+    readonly: false,
+    height: 400,
+    toolbarAdaptive: false,
 
-  const handleFileUpload = async (file: File, setUrl: (u: string) => void, setUploading: (v: boolean) => void) => {
-    if (file.size > 1024 * 1024) { Swal.fire({ icon: "error", title: "File too large", text: "Max 1MB." }); return; }
-    setUploading(true);
-    const ext = file.name.split(".").pop();
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await supabase.storage.from("page-assets").upload(path, file);
-    if (error) { Swal.fire({ icon: "error", title: "Upload failed", text: error.message }); }
-    else { const { data } = supabase.storage.from("page-assets").getPublicUrl(path); setUrl(data.publicUrl); }
-    setUploading(false);
-  };
+    uploader: {
+      url: upload,
+      method: "POST",
+      format: "json",
+
+      filesVariableName: () => "file",
+
+      process: (resp: any) => {
+        return {
+          files: [resp.url],
+          path: "",
+          baseurl: "",
+        };
+      },
+
+      isSuccess: (resp: any) => !!resp.url,
+
+      getMsg: (resp: any) => resp.message || "",
+
+      defaultHandlerSuccess(this: any, data: any) {
+        if (data.files && data.files.length) {
+          this.selection.insertImage(data.files[0]);
+        }
+      },
+
+      error: (e: any) => {
+        console.error("Upload Error:", e);
+      },
+    },
+  }),
+  []
+);
+ const handleFileUpload = async (file, setUrl, setUploading) => {
+  if (file.size > 1024 * 1024) {
+    Swal.fire({ icon: "error", title: "File too large", text: "Max 1MB." });
+    return;
+  }
+
+  setUploading(true);
+
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await fetch(upload, {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Upload failed");
+    }
+
+    setUrl(data.url);
+
+  } catch (err) {
+    console.log(err);
+    Swal.fire({ icon: "error", title: err.message || "Upload failed" });
+  }
+
+  setUploading(false);
+};
 
   const handleSave = async () => {
     if (!title.trim()) { Swal.fire({ icon: "warning", title: "Title required" }); return; }
     const finalSlug = slug.trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     setSaving(true);
-    await supabase.from("pages").insert({
-      title: title.trim(), slug: finalSlug, status,
-      image: image || null, og_image: ogImage || null, module,
-      meta_title: metaTitle || null, meta_keyword: metaKeyword || null,
-      meta_description: metaDesc || null, content: description, author_id: user?.id,
-      show_flight_form: showFlightForm,
-    } as any);
+   try {
+     try {
+    const res = await fetch(pages_Api, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        title: title.trim(),
+        slug: finalSlug,
+        status,
+        image: image || "",
+        og_image: ogImage || "",
+        module,
+        meta_title: metaTitle || title.trim(),
+        meta_keyword: metaKeyword || "",
+        meta_description: metaDesc || "",
+        content: description,
+        author_id: user?.id,
+        show_flight_form: showFlightForm,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to create page");
+    }
+
+    Swal.fire({ icon: "success", title: "Page Created" });
+
+    navigate("/control/pages");
+
+  } catch (err) {
+    console.log(err);
+    Swal.fire({
+      icon: "error",
+      title: "Error",
+      text: err.message || "Something went wrong",
+    });
+  }
+
+    Swal.fire({ icon: "success", title: "Page Created" });
+
+    navigate("/control/pages");
+
+  } catch (err) {
+    Swal.fire({ icon: "error", title: "Error", text: err.message });
+  }
     setSaving(false);
-    navigate("/admin/pages");
+    navigate("/control/pages");
   };
 
   const FileUploadField = ({ label, value, onChange, uploading, setUploading }: { label: string; value: string; onChange: (v: string) => void; uploading: boolean; setUploading: (v: boolean) => void }) => (
@@ -75,7 +175,7 @@ export default function AddPage() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-display text-2xl font-bold text-foreground">Add New Page</h1>
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate("/admin/pages")} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
+          <button onClick={() => navigate("/control/pages")} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
           <button onClick={handleSave} disabled={saving} className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 uppercase tracking-wide">
             {saving ? "Saving…" : "Submit"}
           </button>

@@ -1,11 +1,11 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Plus, Edit, Trash2, FileText, Globe, ExternalLink, Upload, X } from "lucide-react";
 import Swal from "sweetalert2";
 import JoditEditor from "jodit-react";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
+import { pages_Api,upload } from "@/api/Index";
 
 type Page = {
   id: string;
@@ -46,27 +46,97 @@ export default function Pages() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingOg, setUploadingOg] = useState(false);
   const [showFlightForm, setShowFlightForm] = useState(true);
-
+  const [search, setSearch] = useState("");
+const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  limit: 10,
+   total: 0,
+});
   const editorConfig = useMemo(() => ({ readonly: false, height: 400, toolbarAdaptive: false }), []);
 
-  const fetchPages = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("pages").select("*").order("created_at", { ascending: false });
-    if (data) setPages(data);
-    setLoading(false);
+const fetchPages = async (
+  page = 1,
+  limit = 10,
+  search = ""
+) => {
+  setLoading(true);
+
+  try {
+    let url = `${pages_Api}?orderBy=created_at&order=desc`;
+
+    // If searching → don't send page & limit
+    if (search.trim()) {
+      url += `&search=${encodeURIComponent(search)}`;
+    } else {
+      url += `&page=${page}&limit=${limit}`;
+    }
+
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.success) {
+      setPages(data.data);
+
+      if (!search.trim()) {
+        setPagination((prev) => ({
+          ...prev,
+          currentPage: data.pagination.currentPage,
+          totalPages: data.pagination.totalPages,
+          limit: data.pagination.limit,
+          total: data.pagination.total,
+        }));
+      }
+    }
+  } catch (err) {
+    console.log(err);
+  }
+
+  setLoading(false);
+};
+
+useEffect(() => {
+  const loadData = async () => {
+    if (search.trim()) {
+      await fetchPages(
+        1,
+        pagination.limit,
+        search.trim()
+      );
+    } else {
+      await fetchPages(
+        pagination.currentPage,
+        pagination.limit
+      );
+    }
   };
 
-  useEffect(() => { fetchPages(); }, []);
+  loadData();
+}, [
+  pagination.currentPage,
+  pagination.limit,
+  search,
+]);
 
   const handleFileUpload = async (file: File, setUrl: (url: string) => void, setUploading: (v: boolean) => void) => {
-    if (file.size > 1024 * 1024) { Swal.fire({ icon: "error", title: "File too large", text: "Maximum file size is 1MB." }); return; }
-    setUploading(true);
-    const ext = file.name.split(".").pop();
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await supabase.storage.from("page-assets").upload(path, file);
-    if (error) { Swal.fire({ icon: "error", title: "Upload failed", text: error.message }); }
-    else { const { data } = supabase.storage.from("page-assets").getPublicUrl(path); setUrl(data.publicUrl); }
-    setUploading(false);
+    const formData = new FormData();
+  formData.append("file", file);
+
+  setUploading(true);
+
+  try {
+    const res = await fetch(upload, {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+    setUrl(data.url);
+  } catch (err) {
+    console.log(err);
+  }
+
+  setUploading(false);
   };
 
   const openEditor = (page?: Page) => {
@@ -90,23 +160,70 @@ export default function Pages() {
   const closeEditor = () => { setEditing(null); setIsNew(false); };
 
   const handleSave = async () => {
-    if (!title.trim()) { Swal.fire({ icon: "warning", title: "Title required" }); return; }
-    const finalSlug = slug.trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    setSaving(true);
-    const payload: any = {
-      title: title.trim(), slug: finalSlug, status, image: image || null, og_image: ogImage || null,
-      module, meta_title: metaTitle || null, meta_keyword: metaKeyword || null,
-      meta_description: metaDesc || null, content: description, author_id: user?.id,
-      show_flight_form: showFlightForm,
-    };
-    if (isNew) await supabase.from("pages").insert(payload);
-    else if (editing?.id) await supabase.from("pages").update(payload).eq("id", editing.id);
-    setSaving(false); closeEditor(); fetchPages();
+  if (!title.trim()) {
+    Swal.fire({ icon: "warning", title: "Title required" });
+    return;
+  }
+
+  const finalSlug =
+    slug.trim() ||
+    title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  setSaving(true);
+
+  const payload = {
+    title: title.trim(),
+    slug: finalSlug,
+    status,
+    image: image || "",
+    og_image: ogImage || "",
+    module,
+    meta_title: metaTitle || "",
+    meta_keyword: metaKeyword || "",
+    meta_description: metaDesc || "",
+    content: description,
+    author_id: user?.id,
+    show_flight_form: showFlightForm,
   };
+
+  try {
+    if (isNew) {
+      await fetch(pages_Api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } else if (editing?.id) {
+      await fetch(`${pages_Api}/${editing.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    }
+
+await fetchPages(
+  pagination.currentPage,
+  pagination.limit,
+  search
+);
+    closeEditor();
+  } catch (err) {
+    console.log(err);
+  }
+
+  setSaving(false);
+};
 
   const handleDelete = async (id: string) => {
     const result = await Swal.fire({ title: "Delete Page?", text: "This action cannot be undone.", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (result.isConfirmed) { await supabase.from("pages").delete().eq("id", id); fetchPages(); }
+    if (result.isConfirmed) {
+    await fetch(`${pages_Api}/${id}`, {
+      method: "DELETE",
+    }); await fetchPages(
+  pagination.currentPage,
+  pagination.limit,
+  search
+);; }
   };
 
   const FileUploadField = ({ label, value, onChange, uploading, setUploading }: { label: string; value: string; onChange: (v: string) => void; uploading: boolean; setUploading: (v: boolean) => void }) => (
@@ -189,17 +306,42 @@ export default function Pages() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <div><h1 className="font-display text-2xl font-bold text-foreground">All Page List</h1><p className="text-sm text-muted-foreground mt-1">{pages.length} pages</p></div>
-        <button onClick={() => navigate("/admin/pages/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add New Page</button>
+        <div>
+  <h1 className="font-display text-2xl font-bold text-foreground">All Page List</h1><p className="text-sm text-muted-foreground mt-1">
+   {pagination.total} pages
+</p></div>
+        <button onClick={() => navigate("/control/pages/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add New Page</button>
       </div>
-      <AdminDataTable
-        data={pages}
-        columns={columns}
-        loading={loading}
-        emptyIcon={<FileText className="w-12 h-12 mx-auto opacity-30" />}
-        emptyText="No pages yet"
-        searchPlaceholder="Search pages…"
-      />
+ <AdminDataTable
+  data={pages}
+  columns={columns}
+  loading={loading}
+  pagination={
+    search.trim()
+      ? undefined
+      : pagination
+  }
+  perPage={pagination.limit}
+  searchValue={search}
+  onSearchChange={setSearch}
+  emptyIcon={
+    <FileText className="w-12 h-12 mx-auto opacity-30" />
+  }
+  emptyText="No pages yet"
+  onPageChange={(page) =>
+    setPagination((prev) => ({
+      ...prev,
+      currentPage: page,
+    }))
+  }
+  onPerPageChange={(limit) =>
+    setPagination((prev) => ({
+      ...prev,
+      limit,
+      currentPage: 1,
+    }))
+  }
+/>
     </div>
   );
 }

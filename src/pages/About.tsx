@@ -1,7 +1,7 @@
 import Layout from "@/components/Layout";
 import { Award, Users, Globe, Heart } from "lucide-react";
 import maldivesImg from "@/assets/dest-maldives.jpg";
-
+import Seo from "@/components/Seo";
 const team = [
   { name: "Rajesh Sharma", role: "CEO & Founder", exp: "20 years in travel" },
   { name: "Priya Mehta", role: "Head of Holidays", exp: "Expert in Asia & Europe" },
@@ -11,15 +11,16 @@ const team = [
 
 export default function AboutPage() {
   return (
-    <Layout
-      title="About Us | Vayu Travels"
+    <>
+    <Seo
+      title="About Us | Vayubooking"
       description="Learn about Vayu Travels - India's trusted travel agency since 2015. Our story, values and dedicated team."
-    >
+    />
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
           <h1 className="font-display text-3xl md:text-5xl font-bold text-white mb-3">
-            About <span className="text-cta">Vayu Travels</span>
+            About <span className="text-cta">Vayubooking</span>
           </h1>
           <p className="text-white/80 text-lg max-w-2xl mx-auto">
             Turning travel dreams into reality since 2015. Trusted by 50,000+ happy travelers.
@@ -107,6 +108,6 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

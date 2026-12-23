@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import Swal from "sweetalert2";
+import { testimonials, upload } from "@/api/Index";
 
 export default function AddTestimonial() {
   const navigate = useNavigate();
@@ -30,51 +30,88 @@ export default function AddTestimonial() {
   };
 
   const uploadFile = async (file: File, folder: string) => {
-    const ext = file.name.split(".").pop();
-    const path = `${folder}/${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("page-assets").upload(path, file);
-    if (error) return null;
-    return supabase.storage.from("page-assets").getPublicUrl(path).data.publicUrl;
+     const formData = new FormData();
+    formData.append("file", file);
+    formData.append("folder", folder);
+    const res = await fetch(upload, {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+    return data.url;
+    console.log(data)
+
   };
-
   const handleSubmit = async () => {
-    if (!name.trim()) { Swal.fire({ icon: "warning", title: "Name is required" }); return; }
-    setSaving(true);
+  if (!name.trim()) {
+    Swal.fire({ icon: "warning", title: "Name is required" });
+    return;
+  }
 
+  setSaving(true);
+
+  try {
     let profileUrl: string | null = null;
     let imageUrl: string | null = null;
+
+    // ✅ Upload files
     if (profile) profileUrl = await uploadFile(profile, "testimonials/profiles");
     if (testimonialImage) imageUrl = await uploadFile(testimonialImage, "testimonials/images");
 
-    const { error } = await supabase.from("testimonials").insert({
-      name: name.trim(),
-      company_name: companyName.trim() || null,
-      designation: designation.trim() || null,
-      phone: phone.trim() || null,
-      email: email.trim() || null,
-      rating: parseInt(rating),
-      module,
-      profile_image: profileUrl,
-      testimonial_image: imageUrl,
-      type,
-      description: description.trim() || null,
+    const res = await fetch(testimonials, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: name.trim(),
+        company_name: companyName.trim() || '',
+        designation: designation.trim() || '',
+        phone: phone.trim() || '',
+        email: email.trim() || '',
+        rating: parseInt(rating),
+        module,
+        profile_image: profileUrl ||"",
+        testimonial_image: imageUrl || "",
+        type,
+        description: description.trim() || '',
+      }),
     });
 
-    setSaving(false);
-    if (error) {
-      Swal.fire({ icon: "error", title: "Error", text: error.message });
-    } else {
-      Swal.fire({ icon: "success", title: "Testimonial added!", timer: 1500, showConfirmButton: false });
-      navigate("/admin/testimonials");
+    const data = await res.json();
+    console.log(data)
+
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to save testimonial");
     }
-  };
+
+    Swal.fire({
+      icon: "success",
+      title: "Testimonial added!",
+      timer: 1500,
+      showConfirmButton: false,
+    });
+
+    navigate("/control/testimonials");
+
+  } catch (err: any) {
+    Swal.fire({
+      icon: "error",
+      title: "Error",
+      text: err.message || "Something went wrong",
+    });
+  }
+
+  setSaving(false);
+};
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-display text-2xl font-bold text-foreground">Add Testimonial</h1>
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate("/admin/testimonials")} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
+          <button onClick={() => navigate("/control/testimonials")} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
           <button onClick={handleSubmit} disabled={saving} className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 uppercase tracking-wide">
             {saving ? "Saving…" : "Submit"}
           </button>

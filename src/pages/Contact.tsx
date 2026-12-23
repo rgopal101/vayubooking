@@ -2,7 +2,7 @@ import Layout from "@/components/Layout";
 import ContactForm from "@/components/ContactForm";
 import { Phone, Mail, MapPin, Clock, ExternalLink } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
-
+import Seo from "@/components/Seo";
 interface AddressEntry {
   label: string;
   address: string;
@@ -18,13 +18,23 @@ function parseAddresses(raw: string, fallbackAddress: string): AddressEntry[] {
 }
 
 export default function ContactPage() {
-  const { settings } = useSettings();
+  const { settings,loading } = useSettings();
+  console.log(settings)
+    if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
   const contactPhone = settings.contact_phone || "+91 12345 67890";
   const contactEmail = settings.contact_email || "info@vayubooking.com";
   const fallbackAddress = settings.contact_address || "123, Travel Tower, Connaught Place, New Delhi - 110001, India";
   const businessHours = settings.business_hours || "Mon–Sat: 9:00 AM – 7:00 PM\nSun: 10:00 AM – 4:00 PM";
   const addresses = parseAddresses(settings.addresses_json || "[]", fallbackAddress);
-
   // Use first address with a map_url for the embedded map, fallback to default
   const mapAddress = addresses.find((a) => a.map_url) || null;
   const mapEmbedUrl = mapAddress?.map_url?.includes("google.com/maps/embed") 
@@ -33,10 +43,11 @@ export default function ContactPage() {
     : "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3110.4904910805135!2d-90.74374198803747!3d38.77538865377548!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x87ded1ccdeb2d8d7%3A0xae8553ccce99ec8d!2s207%20Kerry%20Downs%20Dr%2C%20Dardenne%20Prairie%2C%20MO%2063368%2C%20USA!5e0!3m2!1sen!2sin!4v1772431203317!5m2!1sen!2sin";
 
   return (
-    <Layout
-      title="Contact Us | Vayubooking"
+    <>
+    <Seo
+      title="Contact Us | Vayu Travels"
       description="Get in touch with our travel experts. Call, email, or visit us. We're here to help plan your perfect trip."
-    >
+    />
       {/* Hero */}
       <section className="bg-brand-gradient pt-28 pb-16">
         <div className="container-site text-center">
@@ -130,6 +141,6 @@ export default function ContactPage() {
           </div>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

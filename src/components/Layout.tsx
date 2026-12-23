@@ -1,137 +1,99 @@
-import { ReactNode, useEffect } from "react";
+import { Outlet } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
 import PopularFlightLinks from "./PopularFlightLinks";
-import { useInjectedScripts } from "@/hooks/useInjectedScripts";
-import { useCanonical } from "@/hooks/useCanonical";
-import { useSeoDefaults } from "@/hooks/useSeoDefaults";
+import { useSettings } from "@/hooks/useSettings";
+import { useMenus } from "@/hooks/useMenus";
+import { useState,useEffect } from "react";
+import logo from '../assets/logo.png'
+import ScriptLoader from "./ScriptLoader";
+import { Plane } from "lucide-react";
+export default function Layout() {
+  const { settings, loading } = useSettings();
+    const { getMenuByLocation, getTopItems, getChildren,  loading: menusLoading, } = useMenus();
+    const [logoLoaded, setLogoLoaded] = useState(false);
 
-interface LayoutProps {
-  children: ReactNode;
-  title?: string;
-  description?: string;
-  canonicalUrl?: string;
-  ogImage?: string;
-  keywords?: string;
+useEffect(() => {
+  if (!settings.site_logo) return;
+
+  const img = new Image();
+  img.src = settings.site_logo;
+  img.onload = () => setLogoLoaded(true);
+}, [settings.site_logo]);
+
+const pageLoading = loading || menusLoading || !logoLoaded;
+
+
+if (pageLoading) {
+  return (
+    <div className="fixed inset-0 z-[9999] overflow-hidden bg-gradient-to-br from-sky-100 via-white to-blue-100">
+      {/* Background circles */}
+      <div className="absolute -top-32 -left-32 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl" />
+      <div className="absolute -bottom-32 -right-32 h-80 w-80 rounded-full bg-blue-300/20 blur-3xl" />
+
+      <div className="flex h-full items-center justify-center px-6">
+        <div className="w-full max-w-md text-center">
+
+          {/* Logo */}
+          <div className="mb-10">
+            <img
+              src={logo}
+              alt="VayuBooking"
+              className="mx-auto w-40 drop-shadow-lg"
+            />
+          </div>
+          {/* Plane Animation */}
+          <div className="relative mx-auto mb-10 h-12 w-72">
+            <div className="absolute top-1/2 left-0 right-0 h-[2px] -translate-y-1/2 border-t-2 border-dashed border-sky-300"></div>
+
+            <Plane
+              className="absolute top-1/2 -translate-y-1/2 text-primary animate-[planeFly_2.5s_linear_infinite]"
+              size={32}
+            />
+          </div>
+
+          {/* Text */}
+         
+
+         
+          {/* Loading dots */}
+          <div className="mt-8 flex justify-center gap-2">
+            <span className="h-3 w-3 rounded-full bg-primary animate-bounce"></span>
+            <span
+              className="h-3 w-3 rounded-full bg-primary animate-bounce"
+              style={{ animationDelay: "0.15s" }}
+            ></span>
+            <span
+              className="h-3 w-3 rounded-full bg-primary animate-bounce"
+              style={{ animationDelay: "0.3s" }}
+            ></span>
+          </div>
+
+          <p className="mt-6 text-xs uppercase tracking-[0.35em] text-slate-400">
+            Please Wait
+          </p>
+
+        </div>
+      </div>
+    </div>
+  );
 }
-
-function setMeta(name: string, content: string, attr: "name" | "property" = "name") {
-  let el = document.querySelector(`meta[${attr}="${name}"]`) as HTMLMetaElement | null;
-  if (!content) { el?.remove(); return; }
-  if (!el) {
-    el = document.createElement("meta");
-    el.setAttribute(attr, name);
-    document.head.appendChild(el);
-  }
-  el.setAttribute("content", content);
-}
-
-function setJsonLd(id: string, json: object) {
-  let el = document.getElementById(id) as HTMLScriptElement | null;
-  const str = JSON.stringify(json);
-  if (!el) {
-    el = document.createElement("script");
-    el.id = id;
-    el.type = "application/ld+json";
-    document.head.appendChild(el);
-  }
-  el.textContent = str;
-}
-
-export default function Layout({ children, title, description, canonicalUrl, ogImage, keywords }: LayoutProps) {
-  useInjectedScripts();
-  const seo = useSeoDefaults();
-  useCanonical(canonicalUrl, seo?.canonical_base_url);
-
-  useEffect(() => {
-    if (!seo) return;
-
-    const finalTitle = title || seo.default_meta_title || "";
-    const finalDesc = description || seo.default_meta_description || "";
-    const finalOgImage = ogImage || seo.og_image || "";
-    const finalKeywords = keywords || seo.default_meta_keywords || "";
-
-    // Title
-    if (finalTitle) document.title = finalTitle;
-
-    // Standard meta
-    if (finalDesc) setMeta("description", finalDesc);
-    if (finalKeywords) setMeta("keywords", finalKeywords);
-    if (seo.robots_default) setMeta("robots", seo.robots_default);
-
-    // Verification
-    if (seo.google_site_verification) setMeta("google-site-verification", seo.google_site_verification);
-    if (seo.bing_site_verification) setMeta("msvalidate.01", seo.bing_site_verification);
-
-    // Open Graph
-    if (finalTitle) setMeta("og:title", finalTitle, "property");
-    if (finalDesc) setMeta("og:description", finalDesc, "property");
-    if (finalOgImage) setMeta("og:image", finalOgImage, "property");
-    if (seo.og_site_name) setMeta("og:site_name", seo.og_site_name, "property");
-    setMeta("og:type", "website", "property");
-    setMeta("og:url", window.location.href, "property");
-
-    // Twitter Card
-    setMeta("twitter:card", "summary_large_image");
-    if (finalTitle) setMeta("twitter:title", finalTitle);
-    if (finalDesc) setMeta("twitter:description", finalDesc);
-    if (finalOgImage) setMeta("twitter:image", finalOgImage);
-    if (seo.twitter_handle) setMeta("twitter:site", seo.twitter_handle);
-
-    // JSON-LD Organization
-    if (seo.schema_org_name) {
-      const orgSchema: Record<string, unknown> = {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        name: seo.schema_org_name,
-      };
-      if (seo.schema_org_url) orgSchema.url = seo.schema_org_url;
-      if (seo.schema_org_logo) orgSchema.logo = seo.schema_org_logo;
-      if (seo.schema_org_phone || seo.schema_org_email) {
-        orgSchema.contactPoint = {
-          "@type": "ContactPoint",
-          ...(seo.schema_org_phone && { telephone: seo.schema_org_phone }),
-          ...(seo.schema_org_email && { email: seo.schema_org_email }),
-          contactType: "customer service",
-        };
-      }
-      setJsonLd("org-jsonld", orgSchema);
-    }
-
-    // Google Analytics — defer to avoid blocking
-    if (seo.google_analytics_id && !document.getElementById("ga-script")) {
-      setTimeout(() => {
-        if (document.getElementById("ga-script")) return;
-        const s1 = document.createElement("script");
-        s1.id = "ga-script";
-        s1.async = true;
-        s1.src = `https://www.googletagmanager.com/gtag/js?id=${seo.google_analytics_id}`;
-        document.head.appendChild(s1);
-        const s2 = document.createElement("script");
-        s2.id = "ga-config";
-        s2.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${seo.google_analytics_id}');`;
-        document.head.appendChild(s2);
-      }, 3000);
-    }
-
-    // Google Tag Manager — defer to avoid blocking
-    if (seo.google_tag_manager_id && !document.getElementById("gtm-script")) {
-      setTimeout(() => {
-        if (document.getElementById("gtm-script")) return;
-        const s = document.createElement("script");
-        s.id = "gtm-script";
-        s.textContent = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${seo.google_tag_manager_id}');`;
-        document.head.appendChild(s);
-      }, 3000);
-    }
-  }, [title, description, ogImage, keywords, seo]);
-
   return (
     <div className="min-h-screen flex flex-col">
-      <Header />
-      <main className="flex-1">{children}</main>
+      <ScriptLoader
+  header={settings.header_script}
+  body={settings.body_script}
+  footer={settings.footer_script}
+/>
+      <Header settings={settings}  getMenuByLocation={getMenuByLocation} getTopItems={getTopItems} getChildren={getChildren}/>
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
       <PopularFlightLinks />
-      <Footer />
+
+      <Footer settings={settings} loading={loading}/>
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import Layout from "@/components/Layout";
+import Seo from "@/components/Seo";
 import NotFound from "./NotFound";
 import HeroBanner from "@/components/HeroBanner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sanitizeHtml, extractContent } from "@/lib/htmlUtils";
+import { blogs, offers, pages_Api } from "@/api/Index";
 
 
 type ContentType = "page" | "blog" | "offer";
@@ -30,20 +30,19 @@ export default function DynamicPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  useEffect(() => {
-    const fetchContent = async () => {
-      setLoading(true);
-      setNotFound(false);
+ useEffect(() => {
+  const fetchContent = async () => {
+    setLoading(true);
+    setNotFound(false);
 
-      // 1. Check pages table
-      const { data: pageData } = await supabase
-        .from("pages")
-        .select("*")
-        .eq("slug", slug ?? "")
-        .in("status", ["published", "active"])
-        .maybeSingle();
+    try {
+      // 1. Check pages
+      const pageRes = await fetch(`${pages_Api}?slug=${slug}`);
+      const pageJson = await pageRes.json();
 
-      if (pageData) {
+      if (pageJson?.data) {
+        const pageData = pageJson.data;
+
         setPage({
           id: pageData.id,
           title: pageData.title,
@@ -54,49 +53,47 @@ export default function DynamicPage() {
           content: extractContent(pageData.content),
           image: pageData.image ?? null,
           contentType: "page",
-          show_flight_form: (pageData as any).show_flight_form ?? true,
+          show_flight_form: pageData.show_flight_form ?? true,
         });
+
         setLoading(false);
         return;
       }
 
-      // 2. Check blogs table
-      const { data: blogData } = await supabase
-        .from("blogs")
-        .select("id,slug")
-        .eq("slug", slug ?? "")
-        .in("status", ["published", "active"])
-        .maybeSingle();
+      // 2. Check blogs
+      const blogRes = await fetch(`${blogs}?slug=${slug}`);
+      const blogJson = await blogRes.json();
 
-      if (blogData) {
-        // Redirect to BlogDetail component via internal route
+      if (blogJson?.data) {
         navigate(`/blog/${slug}`, { replace: true });
         return;
       }
 
-      // 3. Check offers table
-      const { data: offerData } = await supabase
-        .from("offers")
-        .select("id,slug")
-        .eq("slug", slug ?? "")
-        .eq("status", "active")
-        .maybeSingle();
+      // 3. Check offers
+      const offerRes = await fetch(`${offers}?slug=${slug}`);
+      const offerJson = await offerRes.json();
 
-      if (offerData) {
+      if (offerJson?.data) {
         navigate(`/offer/${slug}`, { replace: true });
         return;
       }
 
       // Not found
       setNotFound(true);
+    } catch (error) {
+      console.error("Error fetching content:", error);
+      setNotFound(true);
+    } finally {
       setLoading(false);
-    };
-    fetchContent();
-  }, [slug, navigate]);
+    }
+  };
+
+  if (slug) fetchContent();
+}, [slug, navigate]);
 
   if (loading) {
     return (
-      <Layout>
+
         <div className="pt-20">
           <Skeleton className="w-full h-[340px] md:h-[420px]" />
           <div className="container-site py-12 max-w-4xl space-y-4">
@@ -108,14 +105,14 @@ export default function DynamicPage() {
             <Skeleton className="h-4 w-5/6" />
           </div>
         </div>
-      </Layout>
     );
   }
 
   if (notFound || !page) return <NotFound />;
 
   return (
-    <Layout title={page.meta_title || page.title} description={page.meta_description || undefined} ogImage={page.image || undefined}>
+    <>
+    <Seo title={page.meta_title || page.title} description={page.meta_description || undefined} ogImage={page.image || undefined}/>
       <HeroBanner
         title={page.title}
         image={page.image}
@@ -154,6 +151,6 @@ export default function DynamicPage() {
         </div>
       </section>
 
-    </Layout>
+    </>
   );
 }

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import Swal from "sweetalert2";
+import {backups as backup_Api, backup_download} from '../../api/Index'
 import {
   Database, Download, Trash2, FileJson, FileSpreadsheet, FileCode,
   RefreshCw, HardDrive, Clock, Loader2
@@ -17,7 +17,7 @@ const ALL_TABLES = [
   "pages", "blogs", "blog_categories", "blog_sub_categories",
   "offers", "offer_categories", "testimonials", "enquiries",
   "menus", "menu_items", "site_settings", "role_permissions",
-  "signature_forms", "signature_audit_logs", "profiles", "user_roles",
+  "signature_forms", "signature_audit_logs", "profiles",
   "airports", "bookings", "currency_rates", "referral_transactions", "referral_settings",
 ];
 
@@ -51,14 +51,20 @@ export default function DatabaseBackup() {
   const [backups, setBackups] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchBackups = async () => {
-    const { data, error } = await supabase
-      .from("backups")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (!error && data) setBackups(data);
+const fetchBackups = async () => {
+  try {
+    const res = await fetch(backup_Api);
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.message);
+
+    setBackups(data);
+  } catch (err: any) {
+    toast.error(err.message || "Failed to fetch backups");
+  } finally {
     setLoading(false);
-  };
+  }
+};
 
   useEffect(() => { fetchBackups(); }, []);
 
@@ -68,63 +74,104 @@ export default function DatabaseBackup() {
     );
   };
 
-  const handleGenerate = async () => {
-    if (scope === "specific" && selectedTables.length === 0) {
-      toast.error("Please select at least one table");
-      return;
-    }
-    setGenerating(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-backup", {
-        body: { format, tables: scope === "full" ? [] : selectedTables },
-      });
-      if (error) throw error;
-      toast.success(`Backup generated: ${data.file_name}`);
-      fetchBackups();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to generate backup");
-    } finally {
-      setGenerating(false);
-    }
-  };
+const handleGenerate = async () => {
+  if (scope === "specific" && selectedTables.length === 0) {
+    toast.error("Please select at least one table");
+    return;
+  }
 
-  const handleDownload = async (backup: any) => {
-    try {
-      const { data, error } = await supabase.storage
-        .from("backups")
-        .download(backup.storage_path);
-      if (error) throw error;
-      const url = URL.createObjectURL(data);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = backup.file_name;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Download started");
-    } catch {
-      toast.error("Download failed");
-    }
-  };
+  setGenerating(true);
 
-  const handleDelete = async (backup: any) => {
-    const result = await Swal.fire({
-      title: "Delete Backup?",
-      text: `Are you sure you want to delete "${backup.file_name}"?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "hsl(0, 84%, 60%)",
-      confirmButtonText: "Yes, delete it",
+  try {
+    const res = await fetch("/api/backups/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        format,
+        tables: scope === "full" ? [] : selectedTables,
+      }),
     });
-    if (!result.isConfirmed) return;
-    try {
-      await supabase.storage.from("backups").remove([backup.storage_path]);
-      await supabase.from("backups").delete().eq("id", backup.id);
-      setBackups((prev) => prev.filter((b) => b.id !== backup.id));
-      toast.success("Backup deleted");
-    } catch {
-      toast.error("Failed to delete backup");
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to generate backup");
     }
-  };
+
+    toast.success(`Backup generated: ${data.file_name}`);
+
+    fetchBackups();
+  } catch (err: any) {
+    toast.error(err.message || "Failed to generate backup");
+  } finally {
+    setGenerating(false);
+  }
+};
+
+ const handleDownload = async (backup: any) => {
+  try {
+    const res = await fetch(`${backup_download}${backup.id}`, {
+      method: "GET",
+      // अगर auth use कर रहे हो:
+      // headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!res.ok) throw new Error("Download failed");
+
+    const blob = await res.blob(); // file comes from API
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = backup.file_name; // same as before
+    a.click();
+
+    URL.revokeObjectURL(url);
+
+    toast.success("Download started");
+  } catch {
+    toast.error("Download failed");
+  }
+};
+
+ const handleDelete = async (backup: any) => {
+  const result = await Swal.fire({
+    title: "Delete Backup?",
+    text: `Are you sure you want to delete "${backup.file_name}"?`,
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "hsl(0, 84%, 60%)",
+    confirmButtonText: "Yes, delete it",
+  });
+
+  if (!result.isConfirmed) return;
+
+  try {
+    const res = await fetch(`${backup_Api}/${backup.id}`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        // अगर auth है:
+        // "Authorization": `Bearer ${token}`,
+      },
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to delete backup");
+    }
+
+    // UI update
+    setBackups((prev) => prev.filter((b) => b.id !== backup.id));
+
+    toast.success("Backup deleted");
+  } catch (err: any) {
+    toast.error(err.message || "Failed to delete backup");
+  }
+};
 
   const lastBackup = backups[0];
 

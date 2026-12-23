@@ -1,33 +1,32 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-
+import { enquiries,save_enquiries, } from "@/api/Index";
 type EnquiryType = "flight" | "holiday" | "visa" | "hotel" | "contact";
 
 interface EnquiryData {
   type: EnquiryType;
   name: string;
   email: string;
-  phone?: string | null;
-  subject?: string | null;
-  message?: string | null;
-  trip_type?: string | null;
-  from_city?: string | null;
-  to_city?: string | null;
-  departure_date?: string | null;
-  return_date?: string | null;
-  adults?: number | null;
-  children?: number | null;
-  infants?: number | null;
-  cabin_class?: string | null;
-  destination?: string | null;
-  travel_date?: string | null;
-  num_travelers?: number | null;
-  nationality?: string | null;
-  city?: string | null;
-  check_in?: string | null;
-  check_out?: string | null;
-  guests?: number | null;
+  phone?: string | '';
+  subject?: string | '';
+  message?: string | '';
+  trip_type?: string | '';
+  from_city?: string | '';
+  to_city?: string | '';
+  departure_date?: string | '';
+  return_date?: string | '';
+  adults?: number | '';
+  children?: number | '';
+  infants?: number | '';
+  cabin_class?: string | '';
+  destination?: string | '';
+  travel_date?: string | '';
+  num_travelers?: number | '';
+  nationality?: string | '';
+  city?: string | '';
+  check_in?: string | '';
+  check_out?: string | '';
+  guests?: number | '';
 }
 
 export function useEnquirySubmit() {
@@ -35,36 +34,64 @@ export function useEnquirySubmit() {
 
   const submit = async (data: EnquiryData) => {
     setLoading(true);
-    try {
-      const { error } = await supabase.from("enquiries").insert([data]);
-      if (error) throw error;
 
-      // Send email notifications (fire-and-forget)
-      supabase.functions.invoke("send-lead-email", { body: data }).catch((err) => {
-        console.error("Failed to send lead email:", err);
+    try {
+      // ✅ Save enquiry
+      const res1 = await fetch(enquiries, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
       });
 
-      // Send to external CRM (fire-and-forget)
-      fetch("https://crm.vayubooking.com/api/save_enquiries.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      })
-        .then((res) => console.log("CRM enquiry response:", res.status))
-        .catch((err) => console.error("CRM enquiry error:", err));
+      // ✅ Read API response
+      const json = await res1.json();
 
+      // ✅ Show backend message
+      if (!res1.ok) {
+        throw new Error(json.message || json.error || "Something went wrong");
+      }
+
+      // ✅ Send CRM / Email
+
+
+        const res2 = await fetch(save_enquiries, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+
+      // ✅ Read API response
+      const json2 = await res2.json(); 
+      // ✅ Show backend message
+      if (!res2.ok) {
+        throw new Error(json2.message || json2.error || "Something went wrong");
+      }
+ 
+ 
+      // ✅ Success toast
       toast({
-        title: "Enquiry submitted successfully!",
+        title: json.message || "Enquiry submitted successfully!",
         description: "Our team will contact you within 24 hours.",
       });
+
       return true;
-    } catch (err) {
+
+    } catch (err: any) {
+      console.error("Enquiry Error:", err);
+
+      // ✅ Error toast from API
       toast({
-        title: "Failed to submit enquiry",
-        description: "Please try again or call us directly.",
+        title: err.message || "Submission failed",
+        description: "Please try again later.",
         variant: "destructive",
       });
+
       return false;
+
     } finally {
       setLoading(false);
     }

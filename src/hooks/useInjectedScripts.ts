@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { site_setting } from "@/api/Index";
 
 const SCRIPT_KEYS = ["header_script", "body_script", "footer_script"] as const;
 
@@ -25,12 +25,14 @@ export function useInjectedScripts() {
       });
 
       if (cancelled) return;
+const res = await fetch(
+  `${site_setting}`
+);
 
-      const { data } = await supabase
-        .from("site_settings")
-        .select("key, value")
-        .in("key", [...SCRIPT_KEYS]);
-
+const result = await res.json();
+const data = result.data?.filter((item) =>
+  SCRIPT_KEYS.includes(item.key)
+);
       if (cancelled) return;
 
       const map: Record<string, string> = {};

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { Plus, Edit, Trash2, Tag, ExternalLink } from "lucide-react";
 import Swal from "sweetalert2";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
+import { blog_categories } from "@/api/Index";
 
 type Category = { id: string; name: string; slug: string; created_at: string };
 
@@ -15,30 +15,121 @@ export default function BlogCategories() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(1);
+const [perPage, setPerPage] = useState(10);
 
-  const fetchCategories = async () => {
-    setLoading(true);
-    const { data } = await supabase.from("blog_categories").select("*").order("name");
-    if (data) setCategories(data);
+const [pagination, setPagination] = useState({
+  currentPage: 1,
+  totalPages: 1,
+  total: 0,
+  limit: 10,
+});
+
+const fetchCategories = async (
+  pageNumber = page,
+  limitNumber = perPage
+) => {
+  setLoading(true);
+
+  try {
+    const res = await fetch(
+      `${blog_categories}?page=${pageNumber}&limit=${limitNumber}&orderBy=name`
+    );
+
+    const data = await res.json();
+
+    if (res.ok) {
+      setCategories(data.data || []);
+
+      if (data.pagination) {
+        setPagination(data.pagination);
+      }
+    }
+  } catch (err) {
+    console.log(err);
+  } finally {
     setLoading(false);
-  };
+  }
+};
 
-  useEffect(() => { fetchCategories(); }, []);
+useEffect(() => {
+  fetchCategories(page, perPage);
+}, [page, perPage]);
 
   const handleSave = async () => {
     if (!name.trim()) return;
     const finalSlug = slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     setSaving(true);
-    if (editingId) await supabase.from("blog_categories").update({ name: name.trim(), slug: finalSlug }).eq("id", editingId);
-    else await supabase.from("blog_categories").insert({ name: name.trim(), slug: finalSlug });
-    setName(""); setSlug(""); setEditingId(null); setSaving(false);
+     try {
+    const res = await fetch(
+      editingId
+        ? `${blog_categories}/${editingId}`
+        : blog_categories,
+      {
+        method: editingId ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim() ||"",
+          slug: finalSlug ||"",
+        }),
+      }
+    );
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error);
+
+    Swal.fire({
+      icon: "success",
+      title: editingId ? "Updated" : "Created",
+    });
+
+    setName("");
+    setSlug("");
+    setEditingId(null);
+
+    fetchCategories();
+
+  } catch (err) {
+    Swal.fire({
+      icon: "error",
+      title: err.message || "Error",
+    });
+  }
+ setSaving(false);
     fetchCategories();
   };
 
   const handleEdit = (cat: Category) => { setEditingId(cat.id); setName(cat.name); setSlug(cat.slug); };
   const handleDelete = async (id: string) => {
     const r = await Swal.fire({ title: "Delete Category?", text: "Blogs using this will be unlinked.", icon: "warning", showCancelButton: true, confirmButtonColor: "hsl(0 84% 60%)", confirmButtonText: "Delete" });
-    if (r.isConfirmed) { await supabase.from("blog_categories").delete().eq("id", id); fetchCategories(); }
+    if (r.isConfirmed)  try {
+    const res = await fetch(`${blog_categories}/${id}`, {
+      method: "DELETE",
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Delete failed");
+    }
+
+    Swal.fire({
+      icon: "success",
+      title: "Deleted!",
+    });
+
+    fetchCategories(); // refresh list
+
+  } catch (err) {
+    console.log(err);
+    Swal.fire({
+      icon: "error",
+      title: err.message || "Something went wrong",
+    });
+  }
   };
 
   const columns: Column<Category>[] = [
@@ -57,7 +148,7 @@ export default function BlogCategories() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-display text-2xl font-bold text-foreground">Blog Category List</h1>
-        <button onClick={() => navigate("/admin/blog-categories/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add Category</button>
+        <button onClick={() => navigate("/control/blog-categories/add")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"><Plus className="w-4 h-4" /> Add Category</button>
       </div>
 
       {editingId && (
@@ -69,7 +160,23 @@ export default function BlogCategories() {
         </div>
       )}
 
-      <AdminDataTable data={categories} columns={columns} loading={loading} emptyIcon={<Tag className="w-12 h-12 mx-auto opacity-30" />} emptyText="No categories yet" searchPlaceholder="Search categories…" />
+<AdminDataTable
+  data={categories}
+  columns={columns}
+  loading={loading}
+  pagination={pagination}
+  onPageChange={(newPage) => {
+    setPage(newPage);
+  }}
+  perPage={perPage}
+  onPerPageChange={(newLimit) => {
+    setPerPage(newLimit);
+    setPage(1);
+  }}
+  emptyIcon={<Tag className="w-12 h-12 mx-auto opacity-30" />}
+  emptyText="No categories yet"
+  searchPlaceholder="Search categories…"
+/>
     </div>
   );
 }

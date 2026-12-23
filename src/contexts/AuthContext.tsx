@@ -1,53 +1,194 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+} from "react";
 
 interface AuthContextType {
-  session: Session | null;
-  user: User | null;
+  user: any;
+  token: string | null;
+  userType: string | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signOut: () => Promise<void>;
+
+  setUser: (user: any) => void;
+  setUserType: (userType: string | null) => void;
+
+  login: (
+    token: string,
+    user: any,
+    userType: string
+  ) => void;
+
+  logout: () => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<
+  AuthContextType | undefined
+>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+export function AuthProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [user, setUser] =
+    useState<any>(null);
+
+  const [token, setToken] =
+    useState<string | null>(null);
+
+  const [userType, setUserType] =
+    useState<string | null>(null);
+
+  const [loading, setLoading] =
+    useState(true);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setLoading(false);
-    });
+    const storedToken =
+      localStorage.getItem("token");
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setLoading(false);
-    });
+    const storedUser =
+      localStorage.getItem("user");
 
-    return () => subscription.unsubscribe();
+    const storedUserType =
+      localStorage.getItem("userType");
+
+    if (storedToken) {
+      setToken(storedToken);
+    }
+
+    let parsedUser: any = null;
+
+    if (storedUser) {
+      try {
+        parsedUser = JSON.parse(
+          storedUser
+        );
+
+        setUser(parsedUser);
+      } catch (error) {
+        console.error(
+          "Invalid user data:",
+          error
+        );
+
+        localStorage.removeItem("user");
+      }
+    }
+
+    /*
+     * Get userType from localStorage.
+     * If it doesn't exist, use user.role.
+     */
+    let finalUserType =
+      storedUserType;
+
+    if (
+      !finalUserType &&
+      parsedUser?.role
+    ) {
+      finalUserType =
+        parsedUser.role;
+    }
+
+    if (finalUserType) {
+      finalUserType = finalUserType
+        .toString()
+        .trim()
+        .toLowerCase();
+
+      setUserType(finalUserType);
+
+      // Keep localStorage synchronized
+      localStorage.setItem(
+        "userType",
+        finalUserType
+      );
+    }
+
+    setLoading(false);
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error };
+  const login = (
+    newToken: string,
+    newUser: any,
+    newUserType: string
+  ) => {
+    const normalizedUserType =
+      newUserType
+        ?.toString()
+        .trim()
+        .toLowerCase() || "";
+
+    localStorage.setItem(
+      "token",
+      newToken
+    );
+
+    localStorage.setItem(
+      "user",
+      JSON.stringify(newUser)
+    );
+
+    localStorage.setItem(
+      "userType",
+      normalizedUserType
+    );
+
+    setToken(newToken);
+    setUser(newUser);
+    setUserType(
+      normalizedUserType
+    );
   };
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
+  const logout = () => {
+    localStorage.removeItem(
+      "token"
+    );
+
+    localStorage.removeItem(
+      "user"
+    );
+
+    localStorage.removeItem(
+      "userType"
+    );
+
+    setToken(null);
+    setUser(null);
+    setUserType(null);
   };
 
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        userType,
+        loading,
+        setUser,
+        setUserType,
+        login,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  const ctx =
+    useContext(AuthContext);
+
+  if (!ctx) {
+    throw new Error(
+      "useAuth must be used inside AuthProvider"
+    );
+  }
+
   return ctx;
 }

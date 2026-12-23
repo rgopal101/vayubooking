@@ -1,46 +1,154 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { role_permissions } from "@/api/Index";
 import { useAuth } from "@/contexts/AuthContext";
 
-export type AppRole = "admin" | "editor" | "author";
+export type AppRole =
+  | "admin"
+  | "editor"
+  | "author";
+
+const adminRoles: AppRole[] = [
+  "admin",
+  "editor",
+  "author",
+];
 
 export function useRole() {
-  const { user } = useAuth();
-  const [role, setRole] = useState<AppRole | null>(null);
-  const [permissions, setPermissions] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    user,
+    token,
+    userType,
+  } = useAuth();
+
+  const [role, setRole] =
+    useState<AppRole | null>(null);
+
+  const [permissions, setPermissions] =
+    useState<string[]>([]);
+
+  const [loading, setLoading] =
+    useState(true);
 
   useEffect(() => {
-    if (!user) { setRole(null); setPermissions([]); setLoading(false); return; }
+    // Reset
+    setRole(null);
+    setPermissions([]);
 
-    const fetchRoleAndPerms = async () => {
-      // Use has_role RPC to determine role without needing direct table access
-      const roles: AppRole[] = ["admin", "editor", "author"];
-      const roleChecks = await Promise.all(
-        roles.map(async (r) => {
-          const { data } = await supabase.rpc("has_role", { _user_id: user.id, _role: r });
-          return data ? r : null;
-        })
-      );
-      const detectedRole = roleChecks.find((r) => r !== null) ?? null;
-
-      const permRes = await supabase.from("role_permissions").select("role, module");
-
-      const userRole = detectedRole;
-      setRole(userRole);
-
-      if (userRole && permRes.data) {
-        const mods = permRes.data.filter((r: any) => r.role === userRole).map((r: any) => r.module);
-        setPermissions(mods);
-      } else {
-        setPermissions([]);
-      }
+    // No login
+    if (!user || !token) {
       setLoading(false);
+      return;
+    }
+
+    // Customer/user account
+    if (
+      !adminRoles.includes(
+        userType as AppRole
+      )
+    ) {
+      setLoading(false);
+      return;
+    }
+
+    const fetchRole = async () => {
+      try {
+        setLoading(true);
+
+        const res = await fetch(
+          role_permissions,
+          {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+              "Content-Type":
+                "application/json",
+              Authorization:
+                `Bearer ${token}`,
+            },
+          }
+        );
+
+        const data =
+          await res.json();
+
+        console.log(
+          "Role Permissions:",
+          data
+        );
+
+        if (!res.ok) {
+          console.error(
+            data?.message ||
+              "Unable to get permissions"
+          );
+
+          setRole(null);
+          setPermissions([]);
+
+          return;
+        }
+
+        // API role
+        const apiRole =
+          data?.role;
+
+        if (
+          adminRoles.includes(
+            apiRole as AppRole
+          )
+        ) {
+          setRole(
+            apiRole as AppRole
+          );
+        } else {
+          // Fallback to AuthContext userType
+          setRole(
+            userType as AppRole
+          );
+        }
+
+        setPermissions(
+          Array.isArray(
+            data?.permissions
+          )
+            ? data.permissions
+            : []
+        );
+
+      } catch (err) {
+        console.error(
+          "Role API error:",
+          err
+        );
+
+        setRole(null);
+        setPermissions([]);
+
+      } finally {
+        setLoading(false);
+      }
     };
-    fetchRoleAndPerms();
-  }, [user]);
 
-  const hasPermission = (module: string) => permissions.includes(module);
+    fetchRole();
 
-  return { role, loading, hasPermission };
+  }, [
+    user,
+    token,
+    userType,
+  ]);
+
+  const hasPermission = (
+    module: string
+  ) => {
+    return permissions.includes(
+      module
+    );
+  };
+
+  return {
+    role,
+    permissions,
+    loading,
+    hasPermission,
+  };
 }
