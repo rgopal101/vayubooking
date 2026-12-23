@@ -60,7 +60,7 @@ export default function HeroSlider() {
                 alt={slide.alt}
                 className="w-full h-full object-cover"
                 loading={i === 0 ? "eager" : "lazy"}
-                {...(i === 0 ? { fetchPriority: "high" } as any : {})}
+                {...(i === 0 ? { fetchpriority: "high" } as any : {})}
                 decoding={i === 0 ? "sync" : "async"}
               />
             ) : (

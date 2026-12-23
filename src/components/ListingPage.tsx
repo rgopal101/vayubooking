@@ -1,4 +1,3 @@
-import { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { stripHtml } from "@/lib/htmlUtils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,7 +6,7 @@ import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import HeroBanner from "@/components/HeroBanner";
 import ContentSidebar from "@/components/ContentSidebar";
-import Layout from "@/components/Layout";
+import Seo from "@/components/Seo";
 import { Button } from "@/components/ui/button";
 
 /* ─── Types ─── */
@@ -87,7 +86,8 @@ export default function ListingPage({
 
   if (notFound) {
     return (
-      <Layout title="Category Not Found">
+      <>
+        <Seo title="Category Not Found" />
         <HeroBanner title="Category Not Found" breadcrumbs={[{ label, href: type === "blog" ? "/blogs" : "/offers" }, { label: "Not Found" }]} />
         <section className="py-20 bg-background">
           <div className="container-site text-center">
@@ -99,13 +99,14 @@ export default function ListingPage({
             </Link>
           </div>
         </section>
-      </Layout>
+      </>
     );
   }
 
   if (loading) {
     return (
-      <Layout>
+      <>
+        <Seo title={metaTitle || heroTitle} description={metaDescription} />
         <div className="pt-20">
           <Skeleton className="w-full h-[280px] md:h-[340px]" />
           <div className="container-site py-12 grid grid-cols-1 lg:grid-cols-3 gap-10">
@@ -126,12 +127,13 @@ export default function ListingPage({
             </div>
           </div>
         </div>
-      </Layout>
+      </>
     );
   }
 
   return (
-    <Layout title={metaTitle || heroTitle} description={metaDescription}>
+    <>
+      <Seo title={metaTitle || heroTitle} description={metaDescription} />
       <HeroBanner
         title={heroTitle}
         subtitle={activeCategory ? `Browse ${totalCount} ${type === "blog" ? "posts" : "offers"} in ${activeCategory.name}` : `${totalCount} ${type === "blog" ? "posts" : "offers"} available`}
@@ -250,6 +252,6 @@ export default function ListingPage({
           />
         </div>
       </section>
-    </Layout>
+    </>
   );
 }

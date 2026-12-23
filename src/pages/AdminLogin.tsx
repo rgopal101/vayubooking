@@ -29,6 +29,7 @@ import {
 } from "@/hooks/useSettings";
 
 import Swal from "sweetalert2";
+import fallbackLogo from "@/assets/logo.png";
 
 export default function AdminLogin() {
   // ==========================================
@@ -90,7 +91,7 @@ export default function AdminLogin() {
     useSettings();
 
   const site_logo =
-    settings.site_logo;
+    settings.site_logo || fallbackLogo;
 
   // ==========================================
   // REDIRECT IF ALREADY LOGGED IN

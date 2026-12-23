@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { useSettings } from "@/hooks/useSettings";
+import fallbackLogo from "@/assets/logo.png";
 
 type MenuItem = {
   label: string;
@@ -295,7 +296,7 @@ export default function AdminLayout() {
   const location = useLocation();
 
   const { settings } = useSettings();
-  const site_logo = settings.site_logo;
+  const site_logo = settings.site_logo || fallbackLogo;
 
   // -----------------------------
   // LOGOUT

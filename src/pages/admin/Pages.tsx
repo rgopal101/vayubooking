@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Plus, Edit, Trash2, FileText, Globe, ExternalLink, Upload, X } from "lucide-react";
 import Swal from "sweetalert2";
-import JoditEditor from "jodit-react";
+import JoditEditor from "@/components/JoditEditor";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
 import { pages_Api,upload } from "@/api/Index";
 

@@ -25,6 +25,7 @@ import { logAuditEvent, buildAuditDescription } from "@/lib/auditLogger";
 import { signature_forms, save_signature, site_setting } from "@/api/Index";
 import { useSettings } from "@/hooks/useSettings";
 import { send_verify_signature_email } from "@/api/Index";
+import fallbackLogo from "@/assets/logo.png";
 /* ── Card brand configs ──────────────────────────────────── */
 const CARD_BRAND_CONFIG: Record<
   string,
@@ -710,7 +711,7 @@ export default function SignatureFormPage() {
   const [selectedFont, setSelectedFont] = useState(SIGNATURE_FONTS[0].name);
   const navigate = useNavigate();
   const { settings, loading } = useSettings();
-  const site_logo = settings.site_logo;
+  const site_logo = settings.site_logo || fallbackLogo;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sigPadRef = useRef<SignaturePad | null>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
@@ -748,9 +749,6 @@ export default function SignatureFormPage() {
       "https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Pacifico&display=swap";
     link.rel = "stylesheet";
     document.head.appendChild(link);
-
-    // Log document viewed audit event
-    logAuditEvent("document_viewed", "Signer viewed the document");
 
     return () => {
       document.head.removeChild(link);

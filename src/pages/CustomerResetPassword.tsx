@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { toast } from "sonner";
 import { reset_password } from "@/api/Index";
 import { useSearchParams } from "react-router-dom";
+import fallbackLogo from "@/assets/logo.png";
 export default function CustomerResetPassword() {
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
@@ -14,7 +15,7 @@ export default function CustomerResetPassword() {
   const [valid, setValid] = useState(false);
   const [searchParams] = useSearchParams();
    const { settings } = useSettings();
-  const site_logo = settings.site_logo ;
+  const site_logo = settings.site_logo || fallbackLogo;
 const token = searchParams.get("token");
   useEffect(() => {
   if (token) {

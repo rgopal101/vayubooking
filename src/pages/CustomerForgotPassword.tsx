@@ -4,13 +4,14 @@ import { Mail, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { forget_password } from "@/api/Index";
 import { useSettings } from "@/hooks/useSettings";
+import fallbackLogo from "@/assets/logo.png";
 
 export default function CustomerForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
  const { settings } = useSettings();
-  const site_logo = settings.site_logo ;
+  const site_logo = settings.site_logo || fallbackLogo;
  const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
   setLoading(true);

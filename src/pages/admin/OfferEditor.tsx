@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import Swal from "sweetalert2";
-import JoditEditor from "jodit-react";
+import JoditEditor from "@/components/JoditEditor";
 import { Upload, X } from "lucide-react";
 import { offer_categories, offers, upload } from "@/api/Index";
 

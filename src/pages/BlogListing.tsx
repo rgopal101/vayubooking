@@ -49,7 +49,7 @@ export default function BlogListing() {
         activeCat ? { name: activeCat.name, slug: activeCat.slug } : null
       );
 
-      let blogUrl = `${blog_APi}?status=published,active&fields=id,title,slug,featured_image,short_description,created_at,category_id&sort=created_at&order=desc`;
+      let blogUrl = `${blog_APi}?status=published,active&fields=id,title,slug,featured_image,short_description,created_at,category_id&order=created_at.desc`;
 
       if (activeCat) {
         blogUrl += `&category_id=${activeCat.id}`;

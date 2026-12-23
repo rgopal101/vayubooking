@@ -4,6 +4,7 @@ import { Eye, EyeOff, User, Lock } from "lucide-react";
 import { login as login_Api } from "@/api/Index";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
+import fallbackLogo from "@/assets/logo.png";
 
 export default function CustomerbLogin() {
   const [searchParams] = useSearchParams();
@@ -24,7 +25,7 @@ export default function CustomerbLogin() {
   const [showPass, setShowPass] = useState(false);
 
   const { settings } = useSettings();
-  const site_logo = settings.site_logo;
+  const site_logo = settings.site_logo || fallbackLogo;
 
   useEffect(() => {
     if (email && password) {

@@ -3,6 +3,8 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, Ticket, Gift, User, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
+import { profile as profileApi } from "@/api/Index";
+import fallbackLogo from "@/assets/logo.png";
 const navItems = [
   { label: "Dashboard", href: "/customer/dashboard", icon: LayoutDashboard },
   { label: "My Bookings", href: "/customer/dashboard/bookings", icon: Ticket },
@@ -17,14 +19,14 @@ export default function CustomerDashboard() {
   const [profile, setProfile] = useState<any>(null);
   const [mobileOpen, setMobileOpen] = useState(false); 
   const { settings } = useSettings();
-      const site_logo = settings.site_logo ;
+      const site_logo = settings.site_logo || fallbackLogo;
 
 useEffect(() => {
   const fetchProfile = async () => {
     if (!user) return;
 
     try {
-      const res = await fetch(profile, {
+      const res = await fetch(profileApi, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -48,9 +50,9 @@ useEffect(() => {
   };
 
   fetchProfile();
-}, [user]);
+}, [user, token]);
 
-const displayName =user.name
+const displayName = user?.name || profile?.name || "Account"
   const handleLogout =  () => {
    logout()
     navigate("/customer/login");

@@ -12,7 +12,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import Swal from "sweetalert2";
-import JoditEditor from "jodit-react";
+import JoditEditor from "@/components/JoditEditor";
 import AdminDataTable, { Column } from "@/components/admin/AdminDataTable";
 import {
   blog_categories,

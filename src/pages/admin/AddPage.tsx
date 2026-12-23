@@ -3,7 +3,7 @@ import {  useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Upload, X } from "lucide-react";
 import Swal from "sweetalert2";
-import JoditEditor from "jodit-react";
+import JoditEditor from "@/components/JoditEditor";
 import { pages_Api, upload } from "@/api/Index";
 
 export default function AddPage() {
@@ -97,60 +97,52 @@ const editorConfig = useMemo(
 };
 
   const handleSave = async () => {
-    if (!title.trim()) { Swal.fire({ icon: "warning", title: "Title required" }); return; }
-    const finalSlug = slug.trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    setSaving(true);
-   try {
-     try {
-    const res = await fetch(pages_Api, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        title: title.trim(),
-        slug: finalSlug,
-        status,
-        image: image || "",
-        og_image: ogImage || "",
-        module,
-        meta_title: metaTitle || title.trim(),
-        meta_keyword: metaKeyword || "",
-        meta_description: metaDesc || "",
-        content: description,
-        author_id: user?.id,
-        show_flight_form: showFlightForm,
-      }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to create page");
+    if (!title.trim()) {
+      Swal.fire({ icon: "warning", title: "Title required" });
+      return;
     }
 
-    Swal.fire({ icon: "success", title: "Page Created" });
+    const finalSlug = slug.trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    setSaving(true);
 
-    navigate("/control/pages");
+    try {
+      const res = await fetch(pages_Api, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        body: JSON.stringify({
+          title: title.trim(),
+          slug: finalSlug,
+          status,
+          image: image || "",
+          og_image: ogImage || "",
+          module,
+          meta_title: metaTitle || title.trim(),
+          meta_keyword: metaKeyword || "",
+          meta_description: metaDesc || "",
+          content: description,
+          author_id: user?.id,
+          show_flight_form: showFlightForm,
+        }),
+      });
 
-  } catch (err) {
-    console.log(err);
-    Swal.fire({
-      icon: "error",
-      title: "Error",
-      text: err.message || "Something went wrong",
-    });
-  }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create page");
 
-    Swal.fire({ icon: "success", title: "Page Created" });
-
-    navigate("/control/pages");
-
-  } catch (err) {
-    Swal.fire({ icon: "error", title: "Error", text: err.message });
-  }
-    setSaving(false);
-    navigate("/control/pages");
+      await Swal.fire({ icon: "success", title: "Page Created" });
+      navigate("/control/pages");
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err.message || "Something went wrong",
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const FileUploadField = ({ label, value, onChange, uploading, setUploading }: { label: string; value: string; onChange: (v: string) => void; uploading: boolean; setUploading: (v: boolean) => void }) => (

@@ -24,6 +24,10 @@ export default function ScriptLoader({
         // Handle <script> tags
         if (node.nodeName === "SCRIPT") {
           const oldScript = node as HTMLScriptElement;
+
+          // Ignore unfinished tracking snippets instead of sending requests with placeholder IDs.
+          if (/<YOUR-[A-Z0-9_-]+>/i.test(oldScript.text || "")) return;
+
           const newScript = document.createElement("script");
 
           // Copy all attributes (src, async, etc.)

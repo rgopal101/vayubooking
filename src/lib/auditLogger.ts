@@ -60,22 +60,13 @@ export async function logAuditEvent(
       location: location || undefined,
     };
 
-    await fetch(`${signature_Audit}`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    signature_form_id: "123",
-    reference_number: "REF-1001",
-    event_type: "FORM_SIGNED",
-    event_description: "User signed document",
-    ip_address: "127.0.0.1",
-    browser_info: "Chrome",
-    device_info: "Windows Laptop",
-    location: "India",
-  }),
-});
+    await fetch(signature_Audit, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(entry),
+    });
   } catch (e) {
     console.error("Audit log failed:", e);
   }

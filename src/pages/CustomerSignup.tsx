@@ -20,6 +20,7 @@ import {
   registre_otp,
 } from "@/api/Index";
 import { ArrowLeft } from "lucide-react";
+import fallbackLogo from "@/assets/logo.png";
 
 export default function CustomerSignup() {
   const navigate = useNavigate();
@@ -42,7 +43,7 @@ export default function CustomerSignup() {
   const [loading, setLoading] = useState(false);
   const [timer, setTimer] = useState(0);
   const { settings } = useSettings();
-  const site_logo = settings.site_logo;
+  const site_logo = settings.site_logo || fallbackLogo;
   const update = (key: string, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
   useEffect(() => {

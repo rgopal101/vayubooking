@@ -8,6 +8,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
 import Swal from "sweetalert2";
+import fallbackLogo from "@/assets/logo.png";
 
 export default function CustomerLogin() {
   const { login } = useAuth();
@@ -25,7 +26,7 @@ export default function CustomerLogin() {
   const [otp, setOtp] = useState("");
 
   const { settings } = useSettings();
-  const site_logo = settings.site_logo;
+  const site_logo = settings.site_logo || fallbackLogo;
 
   useEffect(() => {
     if (timer <= 0) return;
