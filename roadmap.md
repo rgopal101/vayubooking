@@ -6,3 +6,5 @@
 
 - [Done] Tighten only the selected record and shared-file access rules.
 - [Done] Verify the selected security fixes and update their Security tab status.
+
+- [Done] Remove seven confirmed unused leftovers; build, remaining test, and five-page browser checks pass.
