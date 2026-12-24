@@ -10,5 +10,5 @@
 - [Done] Remove seven confirmed unused leftovers; build, remaining test, and five-page browser checks pass.
 
 - [Done] Remove two unused Cloud-only app files; supplied API responses, five-page browser checks, automated tests, and build checks pass. No Cloud data/auth/function requests appeared in the checked pages.
-- [Waiting] Confirm whether to retain Cloud function source as an archive or remove unused function source files; migration history and generated configuration stay unchanged.
-- [Waiting] Decide whether to migrate existing offer photos to the supplied API; six Cloud-hosted offer photo requests were found, so Cloud storage must remain available until those references are replaced.
+- [In progress] Remove five unused Cloud function source files and their deployed copies; preserve migration history and generated configuration.
+- [In progress] Verify the supplied API's upload and offer-update contracts, then migrate legacy Cloud-hosted offer photos; keep existing images until replacement links are saved successfully.
